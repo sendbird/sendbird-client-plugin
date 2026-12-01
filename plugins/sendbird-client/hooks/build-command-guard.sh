@@ -57,7 +57,7 @@ names_plugin() {
 # is_written_check <part> : 0 when the part runs the plugin's own tools/verify/check-written.sh, the one
 # type check a run makes without a build request (contract section 3); a same-named script elsewhere is not it
 is_written_check() {
-  printf '%s' "$1" | grep -Eq '(^|[[:space:]/])tools/verify/check-written\.sh([[:space:]]|$)' && names_plugin "$1"
+  grep -Eq '(^|[[:space:]/])tools/verify/check-written\.sh([[:space:]]|$)' <<<"$1" && names_plugin "$1"
 }
 # A command that names the plugin's folder makes the current request plugin work. Only the parts
 # of the command that name it (the plugin's own scripts) are exempt below; another part of the same
@@ -85,11 +85,11 @@ build_part() {
       p="$(printf '%s' "$part" | sed -E 's/^[[:space:]]+//; s/^(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|env|time|exec|command|nohup|sudo|npx|bunx|pnpm dlx|--no-install|-y|--yes|bash|sh|zsh|-[a-z]*c)[[:space:]]+)+//')"
       case "$p" in
         xcodebuild*|*/xcodebuild*)
-          printf '%s' "$p" | grep -Eq '(^|[[:space:]])-(version|list|showsdks|showBuildSettings|showdestinations|resolvePackageDependencies|help)([[:space:]]|$)' && continue ;;
+          grep -Eq '(^|[[:space:]])-(version|list|showsdks|showBuildSettings|showdestinations|resolvePackageDependencies|help)([[:space:]]|$)' <<<"$p" && continue ;;
         gradle*|gradlew*|./gradlew*|*/gradlew*)
-          printf '%s' "$p" | grep -Eq '^[^[:space:]]*gradlew?(\.bat)?([[:space:]]+-[^[:space:]]+)*([[:space:]]+(dependencies|tasks|help|properties|--version|-v|--stop|:[A-Za-z0-9_:-]*dependencies))*[[:space:]]*$' && continue ;;
+          grep -Eq '^[^[:space:]]*gradlew?(\.bat)?([[:space:]]+-[^[:space:]]+)*([[:space:]]+(dependencies|tasks|help|properties|--version|-v|--stop|:[A-Za-z0-9_:-]*dependencies))*[[:space:]]*$' <<<"$p" && continue ;;
       esac
-      if printf '%s' "$p" | grep -Eq '^([^[:space:]]*/)?(xcodebuild|xcodegen|tsc|gradlew?(\.bat)?)([[:space:]]|$)|^swift[[:space:]]+(build|test)([[:space:]]|$)|^(npm|yarn|pnpm|bun)[[:space:]]+(run[[:space:]]+)?(build|typecheck|type-check|tsc|compile|test|t)([[:space:]:]|$)|^([^[:space:]]*/)?(vite|next|webpack|react-scripts)[[:space:]]+build([[:space:]]|$)'; then
+      if grep -Eq '^([^[:space:]]*/)?(xcodebuild|xcodegen|tsc|gradlew?(\.bat)?)([[:space:]]|$)|^swift[[:space:]]+(build|test)([[:space:]]|$)|^(npm|yarn|pnpm|bun)[[:space:]]+(run[[:space:]]+)?(build|typecheck|type-check|tsc|compile|test|t)([[:space:]:]|$)|^([^[:space:]]*/)?(vite|next|webpack|react-scripts)[[:space:]]+build([[:space:]]|$)' <<<"$p"; then
         printf '%s' "$p" | cut -c1-160
         return 0
       fi

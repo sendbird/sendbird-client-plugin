@@ -28,12 +28,12 @@ scan_body="$(printf '%s' "$body" | sed -E \
   -e 's/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?//g')"
 
 hit=""
-printf '%s' "$scan_body" | grep -Eq -- '-----BEGIN [A-Z ]*PRIVATE KEY-----' && hit="private key"
-printf '%s' "$scan_body" | grep -Eq -- '\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}' && hit="${hit:+$hit, }JWT"
+grep -Eq -- '-----BEGIN [A-Z ]*PRIVATE KEY-----' <<<"$scan_body" && hit="private key"
+grep -Eq -- '\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}' <<<"$scan_body" && hit="${hit:+$hit, }JWT"
 credential_re="(password|passwd|secret|api[_-]?token|access[_-]?token)[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9_./+=-]{20,}"
-printf '%s' "$scan_body" | grep -Eqi -- "$credential_re" && hit="${hit:+$hit, }credential literal"
+grep -Eiq -- "$credential_re" <<<"$scan_body" && hit="${hit:+$hit, }credential literal"
 token_literal_re="\\b(session|access|auth)[_-]?token\\b([[:space:]]*:[[:space:]]*[A-Za-z_][A-Za-z0-9_.<>?]*)?[[:space:]]*[:=][[:space:]]*[\"'][^\"'\\\\]+[\"']"
-printf '%s' "$scan_body" | grep -Eqi -- "$token_literal_re" && hit="${hit:+$hit, }token literal"
+grep -Eiq -- "$token_literal_re" <<<"$scan_body" && hit="${hit:+$hit, }token literal"
 
 if [ -z "$hit" ]; then
   jq -n '{hit: null}'

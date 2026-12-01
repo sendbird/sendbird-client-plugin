@@ -15,7 +15,7 @@ source "$HERE/lib/hook-helpers.sh"
 read_stdin_json
 
 trace_has "skill upgrade-sdk" || exit 0
-trace_lines | grep -q '^latest ' || exit 0
+trace_lines | grep '^latest ' >/dev/null || exit 0
 trace_has "guard upgrade-reads" && exit 0
 missing="$(upgrade_missing_reads "$(jget '.cwd')" | paste -sd ',' - | sed 's/,/, /g')"
 [ -n "$missing" ] || exit 0

@@ -147,7 +147,7 @@ if [ -z "$serial" ]; then
   [ -x "$emu" ] || { echo "SKIP: no emulator in $ANDROID_HOME"; exit 2; }
   avd="${RT_AVD:-$("$emu" -list-avds 2>/dev/null | head -1)}"
   [ -n "$avd" ] || { echo "SKIP: no Android Virtual Device (set RT_AVD or RT_ANDROID_SERIAL)"; exit 2; }
-  port=5600; while "$adb" devices | grep -q "emulator-$port"; do port=$((port+2)); done
+  port=5600; while "$adb" devices | grep "emulator-$port" >/dev/null; do port=$((port+2)); done
   serial="emulator-$port"
   # -read-only: another instance of the same AVD may already be running; nothing is saved
   "$emu" -avd "$avd" -port "$port" -read-only -no-window -no-audio -no-boot-anim -no-snapshot > "$out/emulator.log" 2>&1 &

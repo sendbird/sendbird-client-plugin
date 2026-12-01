@@ -11,6 +11,6 @@ has_glob "$dir" "google-services.json" "GoogleService-Info.plist" && { echo fcm;
 # dependency, even before google-services.json is downloaded.
 fcm_class='(extends|:)[[:space:]]*(FirebaseMessagingService|SendbirdPushHandler)[[:space:]]*(\(|\{|$)'
 { file_contains "$dir" "*.kt" "$fcm_class" || file_contains "$dir" "*.java" "$fcm_class"; } && { echo fcm; exit 0; }
-gradle_files "$dir" | xargs grep -lE 'firebase-messaging' 2>/dev/null | grep -q . && { echo fcm; exit 0; }
+gradle_files "$dir" | xargs grep -lE 'firebase-messaging' 2>/dev/null | grep . >/dev/null && { echo fcm; exit 0; }
 file_contains "$dir" "*.swift" 'import[[:space:]]+PushKit|UNUserNotificationCenter' && { echo apns-cert; exit 0; }
 echo unknown

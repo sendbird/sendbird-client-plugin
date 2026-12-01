@@ -48,11 +48,11 @@ if [ -n "$reports" ] && [ -s "$reports" ] && ! agent_pending; then
   missing_checks=""; missing_sources=""
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    printf '%s' "$text" | grep -Fqi -- "$name" || missing_checks="${missing_checks}${missing_checks:+, }$name"
+    grep -Fqi -- "$name" <<<"$text" || missing_checks="${missing_checks}${missing_checks:+, }$name"
   done < <(report_check_names < "$reports")
   while IFS= read -r file; do
     [ -n "$file" ] || continue
-    printf '%s' "$text" | grep -Fq -- "$file" || missing_sources="${missing_sources}${missing_sources:+, }$file"
+    grep -Fq -- "$file" <<<"$text" || missing_sources="${missing_sources}${missing_sources:+, }$file"
   done < <(report_source_files < "$reports")
   if [ -n "$missing_checks$missing_sources" ]; then
     jq -n --arg c "$missing_checks" --arg s "$missing_sources" '{decision: "block",
@@ -70,13 +70,13 @@ fi
 # target versions without the latestInMajor, latest, and source values of latest-version.sh, and the plan
 # was made without opening the curated files step 4 names. Only a turn that ran the skill and looked up a
 # version is checked, and never an interim answer while an agent of the turn still runs.
-if trace_has "skill upgrade-sdk" && trace_lines | grep -q '^latest ' && ! agent_pending; then
+if trace_has "skill upgrade-sdk" && trace_lines | grep '^latest ' >/dev/null && ! agent_pending; then
   up_problems=""
   missing_reads="$(upgrade_missing_reads "$(jget '.cwd')" | paste -sd ',' - | sed 's/,/, /g')"
   [ -z "$missing_reads" ] || up_problems="step 4 says to read ${missing_reads} before the plan, and this turn did not open them: read each one now (the Read tool, or cat in a shell), check the plan against its rules, and cite each rule you apply with its file and heading"
   missing_fields=""
-  printf '%s' "$text" | grep -q 'latestInMajor' || missing_fields="latestInMajor"
-  printf '%s' "$text" | grep -Eq '(^|[^A-Za-z])latest([^A-Za-z]|$)' || missing_fields="${missing_fields}${missing_fields:+, }latest"
+  grep -q 'latestInMajor' <<<"$text" || missing_fields="latestInMajor"
+  grep -Eq '(^|[^A-Za-z])latest([^A-Za-z]|$)' <<<"$text" || missing_fields="${missing_fields}${missing_fields:+, }latest"
   missing_src=""
   while read -r _ kind pkg; do
     [ -n "$pkg" ] || continue
@@ -86,9 +86,9 @@ if trace_has "skill upgrade-sdk" && trace_lines | grep -q '^latest ' && ! agent_
       maven) src="${pkg##*:}/maven-metadata.xml" ;;
       *) continue ;;
     esac
-    printf '%s' "$text" | grep -Fq -- "$src" && continue
+    grep -Fq -- "$src" <<<"$text" && continue
     # a lookup that failed is reported with its error instead of a source
-    printf '%s' "$text" | grep -Fq -- "$pkg" && printf '%s' "$text" | grep -Eiq 'error|failed|could not|실패|오류' && continue
+    grep -Fq -- "$pkg" <<<"$text" && grep -Eiq 'error|failed|could not|실패|오류' <<<"$text" && continue
     missing_src="${missing_src}${missing_src:+; }$src"
   done < <(trace_lines | grep '^latest ' | awk '!seen[$0]++')
   if [ -n "$missing_fields$missing_src" ]; then
@@ -111,7 +111,7 @@ fi
 # with no change and no platform agent. A turn that ran another skill and ends with that question is sent
 # back once.
 skills_run="$(trace_lines | sed -n 's/^skill //p' | grep -v -- '-agent$' | awk '!seen[$0]++')"
-if [ -n "$skills_run" ] && ! printf '%s\n' "$skills_run" | grep -Eqx 'setup|run-check' && answer_asks_app_id "$text"; then
+if [ -n "$skills_run" ] && ! grep -Eqx 'setup|run-check' <<<"$skills_run" && answer_asks_app_id "$text"; then
   jq -n --arg s "$(printf '%s' "$skills_run" | paste -sd ',' - | sed 's/,/, /g')" '{decision: "block",
     reason: ("Sendbird Client Plugin: The answer asked for your App ID, but this task doesn'\''t need it. A new answer follows.\nApp ID check (Sendbird Client Plugin): this turn ran " + $s + ", which does not need the App ID, and only setup stops to ask for it (docs/AGENT_CONTRACT.md section 3: whether it is set comes only from the from value of tools/detection/resolve-app-id.sh, never from reading project.yml, profile.json, or the environment). Do not ask for it and do not stop on it: continue the skill and hand the code to the platform agent as the skill says (in Codex, its launcher skill), so the app reads the App ID from its configuration at run time. When resolve-app-id.sh reports from missing, put setting the App ID under manualSteps. Then write the whole answer again as the reply itself (the user may see only this reply, so do not mention this check).")}' | customer_lines
   exit 0
@@ -121,7 +121,7 @@ fi
 # code of its own guide) is the CLI's work: the citation checks below are this plugin's rules, and sending
 # such an answer back held up the CLI's app setup. A turn that also ran a skill of this or any other plugin,
 # or none, is still checked.
-if trace_lines | grep -q '^other-skill ' && ! trace_lines | grep -q '^skill '; then exit 0; fi
+if trace_lines | grep '^other-skill ' >/dev/null && ! trace_lines | grep '^skill ' >/dev/null; then exit 0; fi
 
 # The citation checks below are about Sendbird, so they check an answer only when something of this turn is:
 # the plugin worked on this request (build-command-guard.sh marks it), the request or the answer names
@@ -132,7 +132,7 @@ if trace_lines | grep -q '^other-skill ' && ! trace_lines | grep -q '^skill '; t
 gate_cwd="$(jget '.cwd')"
 work="$(session_state_file plugin-work)"
 if [ -n "$gate_cwd" ] && ! { [ -n "$work" ] && [ -f "$work" ]; } \
-  && ! printf '%s\n%s' "$text" "$(turn_user_prompt)" | grep -qi 'sendbird' \
+  && ! grep -qi 'sendbird' <<<"$text"$'\n'"$(turn_user_prompt)" \
   && ! uses_sendbird "$gate_cwd"; then
   exit 0
 fi
@@ -150,9 +150,9 @@ answer_cites_curated_page() {
   done < <(printf '%s' "$text" | grep -Eo 'https://[^[:space:])>`<]+')
   return 1
 }
-if printf '%s' "$text" | grep -Eq 'https?://' \
-  && ! printf '%s' "$text" | grep -Eq 'knowledge/curated/|(common|cross-cutting|products|hosts)/[A-Za-z0-9._-]+\.md' \
-  && turn_tool_inputs | grep -Fq 'knowledge/curated/' \
+if grep -Eq 'https?://' <<<"$text" \
+  && ! grep -Eq 'knowledge/curated/|(common|cross-cutting|products|hosts)/[A-Za-z0-9._-]+\.md' <<<"$text" \
+  && turn_tool_inputs | grep -F 'knowledge/curated/' >/dev/null \
   && ! answer_cites_curated_page; then
   jq -n '{decision: "block",
     reason: "Sendbird Client Plugin: The answer linked to web pages instead of the Sendbird docs it used. A new answer follows.\nFinal-answer citation gate (Sendbird Client Plugin): this turn read knowledge/curated files, but the answer cites only links that no curated entry gives for its facts. Write the whole answer again as the reply itself (the user may see only this reply, so do not say it is repeated or mention this check): next to each fact, cite the public page (a sendbird.com/docs page or a /blob/ or /raw/ file of a public sendbird/* repo) that the curated entry you used gives for it, exactly as the entry writes it; when the entry gives none, cite the entry as knowledge/curated/<platform>/<path> with its heading or line. A community case or issue the entry cites may follow but never replaces it. Do not invent symbols."}' | gate_emit
@@ -169,9 +169,9 @@ dotted_symbol='(SendbirdChat|SendBirdCall|SendbirdCalls|SendbirdUIKit|SendbirdLi
 # Gate Sendbird-flavored answers that include code-shaped content, and prose answers that name
 # a Sendbird error code or a dotted Sendbird symbol ("Error code 400302 means ..." has no code
 # block but states a fact that needs a source). A bare type name in prose is not checked.
-printf '%s' "$text" | grep -Eq "SendbirdChat|SendBirdCall|SendbirdCalls|SendbirdUIKit|SendbirdLive|SendbirdDesk|SendBirdDesk|MessengerLauncher|GroupChannel|BaseMessage|@sendbird/|\bSBU[A-Z]|\bSBA[A-Z]|\bSBDSK|$code_ctx" || exit 0
-printf '%s' "$text" | grep -Eq '```|[A-Za-z]\([A-Za-z]*:' \
-  || printf '%s' "$text" | grep -Eq "$code_ctx|$dotted_symbol" || exit 0
+grep -Eq "SendbirdChat|SendBirdCall|SendbirdCalls|SendbirdUIKit|SendbirdLive|SendbirdDesk|SendBirdDesk|MessengerLauncher|GroupChannel|BaseMessage|@sendbird/|\bSBU[A-Z]|\bSBA[A-Z]|\bSBDSK|$code_ctx" <<<"$text" || exit 0
+grep -Eq '```|[A-Za-z]\([A-Za-z]*:' <<<"$text" \
+  || grep -Eq "$code_ctx|$dotted_symbol" <<<"$text" || exit 0
 
 # Pass only when a concrete source marker resolves to a shipped local file or an
 # allowed public URL. Vague words such as "verified" are not citations.
@@ -182,6 +182,10 @@ instance_methods="$(printf '%s' "$text" | grep -Eo '(sb|channel|messengerLaunche
 error_codes="$(printf '%s' "$text" | grep -Eo "$code_ctx" | grep -Eo '[0-9]{6}' | sort -u || true)"
 symbols="$(printf '%s\n%s\n%s\n' "$symbols" "$instance_methods" "$error_codes" | sed '/^$/d' | sort -u)"
 # Nothing checkable (for example a bare package name in prose): let it pass.
+[ -n "$symbols" ] || exit 0
+# In a Sendbird SDK's own repository, a symbol its source files already name needs no cited source
+# (hooks/lib/hook-helpers.sh drop_repo_symbols); in a customer's project every symbol is still checked.
+symbols="$(drop_repo_symbols "$(jget '.cwd')" "$symbols")"
 [ -n "$symbols" ] || exit 0
 # Plugin files, the plugin's SDK cache, installed SDK interfaces, and public Sendbird pages
 # (hooks/lib/hook-helpers.sh resolve_cited_sources); a file the model wrote in the app does not count.

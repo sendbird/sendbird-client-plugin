@@ -15,7 +15,7 @@ manifests="$(find "$dir" -type f -name AndroidManifest.xml -not -path '*/build/*
 if [ -n "$manifests" ]; then
   # the <application ...> start tag, which may span lines, and an android:name attribute in it
   while IFS= read -r m; do
-    if tr '\n' ' ' < "$m" | grep -Eo '<application[[:space:]][^>]*>' | grep -Eq 'android:name[[:space:]]*=[[:space:]]*"[^"]+"'; then
+    if tr '\n' ' ' < "$m" | grep -Eo '<application[[:space:]][^>]*>' | grep -E 'android:name[[:space:]]*=[[:space:]]*"[^"]+"' >/dev/null; then
       echo application; exit 0
     fi
   done <<< "$manifests"

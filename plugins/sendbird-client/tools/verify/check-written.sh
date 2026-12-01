@@ -174,7 +174,7 @@ check_android() {
   if [ "$kotlin" = 1 ]; then task="$module:compileDebugKotlin"; else task="$module:compileDebugJavaWithJavac"; fi
   local tool="gradlew $task" envs
   envs="$(bash "$ROOT/tools/local-sdk/android-toolchain.sh" "$groot" 2>/dev/null)"
-  if printf '%s' "$envs" | grep -q '^# missing:'; then
+  if grep -q '^# missing:' <<<"$envs"; then
     emit android not-run "$tool" 0 "$n" /dev/null 0 "$(printf '%s' "$envs" | grep '^# missing:' | head -1 | sed 's/^# missing:[[:space:]]*/no /') (tools/local-sdk/android-toolchain.sh)"; note not-run; return
   fi
   local rc
@@ -233,9 +233,9 @@ check_ios() {
   for f in "${ios_files[@]}"; do
     top="$(rel "$f")"; top="${top%%/*}"
     [ -d "$PROJECT/$top" ] || top="."
-    printf '%s\n' "${tops[@]:-}" | grep -qxF "$top" || tops+=("$top")
+    grep -qxF "$top" <<<"${tops[@]:-}" || tops+=("$top")
   done
-  if printf '%s\n' "${tops[@]}" | grep -qxF "."; then
+  if grep -qxF "." <<<"${tops[@]}"; then
     emit ios not-run "swiftc -typecheck" 0 "$n" /dev/null 0 "a written Swift file sits at the project root; its target's files are unknown"; note not-run; return
   fi
   local srcs=() t

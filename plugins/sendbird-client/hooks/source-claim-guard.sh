@@ -24,7 +24,7 @@ SB_MARKER='@sendbird/|sendbird-(calls|desk)|com\.sendbird|Sendbird(Chat|UIKit|Ca
 sdk_symbols() {
   local code="$1" context="$2" symbols="" typed prefixes instance_methods module_methods
   symbols="$(printf '%s' "$code" | grep -Eo '(SendbirdChat|SendBirdCall|SendbirdCalls|SendbirdUIKit|SendbirdLive|SendbirdDesk|SendBirdDesk|SBU[A-Z][A-Za-z0-9_]*|SBA[A-Z][A-Za-z0-9_]*|SBDSK[A-Za-z0-9_]*)(\.[A-Za-z_][A-Za-z0-9_]*)?' || true)"
-  if printf '%s' "$context" | grep -Eq "$SB_MARKER"; then
+  if grep -Eq "$SB_MARKER" <<<"$context"; then
     symbols="$(printf '%s\n' "$symbols"; printf '%s' "$code" | grep -Eo '(MessengerLauncher|GroupChannel|BaseMessage)(\.[A-Za-z_][A-Za-z0-9_]*)?' || true)"
     # The SDK instance under any name: sb, or a name the code types as the instance
     # ("sdk: SendbirdGroupChat", "chat: SendbirdChat"), so "sdk.groupChannel.getTotalUnreadMessageCount()"
@@ -36,8 +36,8 @@ sdk_symbols() {
     # sb.groupChannel.getChannel, SBUGroupChannelViewController) and does not make channel a Kotlin coroutine
     # Channel or a Go chan: in the audit a Kotlin channel.trySend was denied, and no source could have let it
     # through, because no Sendbird page names trySend.
-    if printf '%s' "$context" | grep -Eq '(Group|Open|Feed|Base)Channel|\.(groupChannel|openChannel|feedChannel)\.' \
-      && ! printf '%s' "$context" | grep -Eq '(^|[^A-Za-z0-9_])channel[[:space:]]*(:[[:space:]]*(Send|Receive)?Channel<|=[[:space:]]*Channel[<(]|:?=[[:space:]]*make\(chan)'; then
+    if grep -Eq '(Group|Open|Feed|Base)Channel|\.(groupChannel|openChannel|feedChannel)\.' <<<"$context" \
+      && ! grep -Eq '(^|[^A-Za-z0-9_])channel[[:space:]]*(:[[:space:]]*(Send|Receive)?Channel<|=[[:space:]]*Channel[<(]|:?=[[:space:]]*make\(chan)' <<<"$context"; then
       prefixes="$prefixes|channel"
     fi
     instance_methods="$(printf '%s' "$code" | grep -Eo "(^|[^A-Za-z0-9_])($prefixes)\.[A-Za-z_][A-Za-z0-9_]*" | sed 's/.*\.//' || true)"
@@ -64,12 +64,25 @@ if [ -n "$symbols" ] && [ -n "$before" ]; then
   [ -z "$old" ] || symbols="$(comm -23 <(printf '%s\n' "$symbols") <(printf '%s\n' "$old"))"
 fi
 [ -n "$symbols" ] || return 0
+# In a Sendbird SDK's own repository, a symbol its source files already name needs no cited source
+# (hooks/lib/hook-helpers.sh drop_repo_symbols); the repository of the file being written decides.
+symbols="$(drop_repo_symbols "${TARGET_DIR:-$cwd}" "$symbols")"
+[ -n "$symbols" ] || return 0
 
 sources="$(printf '%s\n%s' "$existing" "$body" | grep -Eo 'source:[[:space:]]*`?[^)`[:space:]]+' | sed -E 's/^source:[[:space:]]*`?//' | sort -u || true)"
 # Plugin files, the plugin's SDK cache, installed SDK interfaces, and public Sendbird pages
 # (hooks/lib/hook-helpers.sh resolve_cited_sources); a file the model wrote in the app does not count.
 resolve_cited_sources "$cwd" <<< "$sources"
 all_symbols_sourced "$symbols"
+}
+
+# set_target_dir <path> : TARGET_DIR is the folder of the file being written (a relative path resolves from
+# the session cwd), so the repository that file is in decides drop_repo_symbols, not the cwd.
+set_target_dir() {
+  local p="$1"
+  [ -n "$p" ] || return 0
+  case "$p" in /*) ;; *) p="${cwd:-$(pwd)}/$p" ;; esac
+  TARGET_DIR="$(dirname "$p")"
 }
 
 # existing_text <path>: the file's current content; a relative path resolves from the session cwd
@@ -121,19 +134,21 @@ src_ext='\.(swift|m|mm|kt|kts|java|ts|tsx|js|jsx|mjs|cjs|vue|svelte)\b'
 # script names dependencies, not API, so build.gradle.kts and settings.gradle.kts are left out.
 is_source_file() {
   case "$1" in *.gradle.kts) return 1 ;; esac
-  printf '%s' "$1" | grep -Eq "${src_ext}\$"
+  grep -Eq "${src_ext}\$" <<<"$1"
 }
 
 tool="$(jget .tool_name)"
 case "$tool" in
   Write)
     body="$(jget .tool_input.content)"
+    set_target_dir "$(jget .tool_input.file_path)"
     check_import_paths "$(jget .tool_input.file_path)" "$body"
     is_source_file "$(jget .tool_input.file_path)" || exit 0
     if [ -n "$body" ] && ! body_is_sourced "$body" "" "$(existing_text "$(jget .tool_input.file_path)")"; then deny; fi ;;
   Edit|MultiEdit)
     if [ "$tool" = Edit ]; then body="$(jget .tool_input.new_string)"
     else body="$(printf '%s' "$HOOK_JSON" | jq -r '[.tool_input.edits[]?.new_string // empty] | join("\n")' 2>/dev/null)"; fi
+    set_target_dir "$(jget .tool_input.file_path)"
     check_import_paths "$(jget .tool_input.file_path)" "$body"
     is_source_file "$(jget .tool_input.file_path)" || exit 0
     if [ -n "$body" ] && ! body_is_sourced "$body" "$(existing_text "$(jget .tool_input.file_path)")"; then deny; fi ;;
@@ -142,6 +157,7 @@ case "$tool" in
       [ -n "$path" ] || continue
       body="$(patch_added "$path")"
       [ -n "$body" ] || continue
+      set_target_dir "$path"
       check_import_paths "$path" "$body"
       is_source_file "$path" || continue
       if patch_is_new "$path"; then existing=""; else existing="$(existing_text "$path")"; fi
@@ -157,11 +173,12 @@ case "$tool" in
     case "$cmd" in *'>'*|*tee*|*sed*|*perl*|*open\(*|*writeFile*|*appendFile*|*write_text*|*fs.write*) ;; *) exit 0 ;; esac
     targets="$(printf '%s' "$cmd" | grep -Eo '(>>?|tee([[:space:]]+-a)?)[[:space:]]*["'\'']?[^[:space:]"'\''<>|;&]+'"$src_ext" \
       | sed -E 's/^(>>?|tee([[:space:]]+-a)?)[[:space:]]*["'\'']?//' | sort -u || true)"
-    if printf '%s' "$cmd" | grep -Eq '(^|[[:space:];&|])(sed|perl)[[:space:]]+(-[A-Za-z]*i|-i)|open\([^)]*["'\''][wa]\+?["'\'']|writeFile|appendFile|write_text|fs\.write'; then
+    if grep -Eq '(^|[[:space:];&|])(sed|perl)[[:space:]]+(-[A-Za-z]*i|-i)|open\([^)]*["'\''][wa]\+?["'\'']|writeFile|appendFile|write_text|fs\.write' <<<"$cmd"; then
       named="$(printf '%s' "$cmd" | grep -Eo '[^[:space:]"'\''<>|;&=(),]+'"$src_ext" | sort -u || true)"
       targets="$(printf '%s\n%s\n' "$targets" "$named" | sed '/^$/d' | sort -u)"
     fi
     [ -n "$targets" ] || exit 0
+    set_target_dir "$(printf '%s\n' "$targets" | head -1)"
     while IFS= read -r path; do check_import_paths "$path" "$cmd"; done <<< "$targets"
     existing=""
     while IFS= read -r path; do existing="${existing}$(existing_text "$path")"$'\n'; done <<< "$targets"

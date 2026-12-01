@@ -42,10 +42,10 @@ norm="$(printf '%s\n' "$cmd" | tr "\"'\`()" '     ')"
 hits=""
 while IFS= read -r part; do
   # the CLI: sendbird, sendbird-cli, or npx/pnpm dlx/bunx @sendbird/cli
-  printf '%s' "$part" | grep -Eq '(^|[[:space:]/])(sendbird|sendbird-cli|@sendbird/cli(@[^[:space:]]*)?)([[:space:]]|$)' || continue
-  printf '%s' "$part" | grep -Eq '(^|[[:space:]])(delete|revoke|deactivate)([[:space:]]|$)' || continue
-  printf '%s' "$part" | grep -Eq '(^|[[:space:]])(--yes|-y)([[:space:]=]|$)' || continue
-  if [ "$deny_mode" -eq 1 ] && printf '%s' "$part" | grep -Eq '(^|[[:space:]])--dry-run([[:space:]=]|$)'; then continue; fi
+  grep -Eq '(^|[[:space:]/])(sendbird|sendbird-cli|@sendbird/cli(@[^[:space:]]*)?)([[:space:]]|$)' <<<"$part" || continue
+  grep -Eq '(^|[[:space:]])(delete|revoke|deactivate)([[:space:]]|$)' <<<"$part" || continue
+  grep -Eq '(^|[[:space:]])(--yes|-y)([[:space:]=]|$)' <<<"$part" || continue
+  if [ "$deny_mode" -eq 1 ] && grep -Eq '(^|[[:space:]])--dry-run([[:space:]=]|$)' <<<"$part"; then continue; fi
   hits="$hits$(printf '%s' "$part" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+/ /g; s/ $//')"$'\n'
 done < <(printf '%s\n' "$norm" | sed -E 's/(&&|\|\||;|\|)/\n/g')
 [ -n "$hits" ] || exit 0

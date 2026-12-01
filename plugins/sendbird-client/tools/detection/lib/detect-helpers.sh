@@ -6,7 +6,7 @@ has_glob() {
   local dir="$1"; shift
   local g
   for g in "$@"; do
-    if find "$dir" -type f -name "$g" -not -path '*/node_modules/*' -not -path '*/.git/*' 2>/dev/null | grep -q .; then
+    if find "$dir" -type f -name "$g" -not -path '*/node_modules/*' -not -path '*/.git/*' 2>/dev/null | grep . >/dev/null; then
       return 0
     fi
   done
@@ -17,7 +17,7 @@ has_glob() {
 file_contains() {
   local dir="$1" glob="$2" re="$3"
   find "$dir" -type f -name "$glob" -not -path '*/node_modules/*' -not -path '*/.git/*' -print0 2>/dev/null \
-    | xargs -0 grep -lE "$re" 2>/dev/null | grep -q .
+    | xargs -0 grep -lE "$re" 2>/dev/null | grep . >/dev/null
 }
 
 # pkgjson_has_dep <dir> <dep-name> : 0 if package.json lists the dep in deps/devDeps

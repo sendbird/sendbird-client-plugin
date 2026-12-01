@@ -84,7 +84,7 @@ case "$event" in
         named=1
         while IFS= read -r t; do
           [ -n "$t" ] || continue
-          printf '%s' "$prompt" | grep -Fq -- "$t" || { named=0; break; }
+          grep -Fq -- "$t" <<<"$prompt" || { named=0; break; }
         done < <(sed -n 's/^target //p' "$pending")
         [ "$named" -eq 1 ] && cp "$pending" "$confirmed" 2>/dev/null
       fi
@@ -113,7 +113,7 @@ case "$event" in
           printf '%s\n' "$c" | grep -Eo '(sendbird-cli/([^/[:space:]"'"'"']+/)?)?skills/[a-z0-9-]+/SKILL\.md' \
             | sed -E -e 's#^sendbird-cli/.*skills/([a-z0-9-]+)/SKILL\.md$#other-skill sendbird-cli:\1#' \
                      -e 's#^skills/([a-z0-9-]+)/SKILL\.md$#skill \1#'
-          if printf '%s\n' "$c" | grep -Eq '(^|[^A-Za-z0-9_-])(cat|sed|head|tail|awk|nl|less|more|bat|grep|rg|perl|python3?)([^A-Za-z0-9_-]|$)'; then
+          if grep -Eq '(^|[^A-Za-z0-9_-])(cat|sed|head|tail|awk|nl|less|more|bat|grep|rg|perl|python3?)([^A-Za-z0-9_-]|$)' <<<"$c"; then
             printf '%s\n' "$c" | curated_paths | sed 's/^/read /'
           fi
           printf '%s\n' "$c" | latest_calls

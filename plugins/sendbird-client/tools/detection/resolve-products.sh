@@ -22,7 +22,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 config="$ROOT/config/plugin-config.json"
 supported="$(jq -r '.products[]' "$config" | sort)"
 not_yet="$(jq -r '.productScope.notYetSupported[]? // empty' "$config" | sort)"
-is_not_yet() { [ -n "$not_yet" ] && printf '%s\n' "$not_yet" | grep -Fxq "$1"; }
+is_not_yet() { [ -n "$not_yet" ] && grep -Fxq "$1" <<<"$not_yet"; }
 not_yet_note() { # $1 = product, $2 = optional "left out of ..." clause
   echo "product not supported yet: $1${2:+ ($2)} — this plugin release does not support it yet; tell the customer it is not supported yet and do not write code for it" >&2
 }
@@ -30,7 +30,7 @@ not_yet_note() { # $1 = product, $2 = optional "left out of ..." clause
 if [ "${2:-}" = "--check" ]; then
   requested="${3:?usage: resolve-products.sh <project-dir> --check <product>}"
   if is_not_yet "$requested"; then not_yet_note "$requested"; exit 1; fi
-  if ! printf '%s\n' "$supported" | grep -Fxq "$requested"; then
+  if ! grep -Fxq "$requested" <<<"$supported"; then
     echo "product not covered by this plugin: $requested — this plugin covers $(printf '%s\n' "$supported" | paste -sd, - | sed 's/,/, /g'); tell the customer this plugin does not cover $requested, write no code for it, and do not suggest SENDBIRD_PRODUCTS or enabledProducts (they cannot add it)" >&2
     exit 1
   fi
@@ -83,14 +83,14 @@ fi
 
 while IFS= read -r product; do
   [ -n "$product" ] || continue
-  printf '%s\n' "$supported" | grep -Fxq "$product" || {
+  grep -Fxq "$product" <<<"$supported" || {
     echo "unsupported product in scope: $product" >&2
     exit 1
   }
 done <<< "$selected"
 
 if [ "${2:-}" = "--check" ]; then
-  printf '%s\n' "$selected" | grep -Fxq "$requested" && exit 0
+  grep -Fxq "$requested" <<<"$selected" && exit 0
   echo "product out of configured scope: $requested" >&2
   exit 1
 fi
