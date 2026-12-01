@@ -229,7 +229,7 @@ agent_pending() {
 # ref in a sendbird GitHub repository (/blob/ or /raw/, or raw.githubusercontent.com). Issues,
 # discussions, pull requests, and other GitHub pages are written by anyone, so they do not count.
 public_source_url() {
-  printf '%s' "$1" | grep -Eq '^https://sendbird\.com/docs/|^https://github\.com/sendbird/[A-Za-z0-9._-]+/(blob|raw)/[^[:space:]]+|^https://raw\.githubusercontent\.com/sendbird/[A-Za-z0-9._-]+/[^[:space:]]+'
+  grep -Eq '^https://sendbird\.com/docs/|^https://github\.com/sendbird/[A-Za-z0-9._-]+/(blob|raw)/[^[:space:]]+|^https://raw\.githubusercontent\.com/sendbird/[A-Za-z0-9._-]+/[^[:space:]]+' <<<"$1"
 }
 
 # plugin_root_real : the plugin root with symlinks resolved (CLAUDE_PLUGIN_ROOT, else this file's plugin)
@@ -345,6 +345,70 @@ all_symbols_sourced() {   # sets UNSOURCED_SYMBOL to the first symbol no source 
   [ "$valid" -eq 1 ]
 }
 
+# sendbird_sdk_repo_root <dir> : the top of the git checkout that holds <dir> (or its nearest existing
+# parent) when that checkout is a Sendbird SDK's own source that a Sendbird employee works on: its origin is a
+# repository of the sendbird organization on GitHub, it is not a plugin (no .claude-plugin/plugin.json at its
+# top), and its git user email is in a company domain. Prints nothing and fails otherwise. In an SDK's own
+# repository the API is the code being written there: an internal type is in no installed interface and on
+# no public page, so the source checks denied work on the SDK itself (2026-11: a test inside an SDK
+# repository that used the SDK's internal types could not be written at all, by Write or by a shell command).
+# The email keeps a customer's clone of a public sendbird repository (a sample, an open-source SDK) checked as
+# before. It is only compared here: never printed, logged, or sent anywhere.
+sendbird_sdk_repo_root() {
+  local dir="$1" top url email
+  [ -n "$dir" ] || return 1
+  while [ ! -d "$dir" ]; do
+    case "$dir" in /|.) return 1 ;; esac
+    dir="$(dirname "$dir")"
+  done
+  command -v git >/dev/null 2>&1 || return 1
+  top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || return 1
+  [ -n "$top" ] || return 1
+  [ -f "$top/.claude-plugin/plugin.json" ] && return 1
+  url="$(git -C "$top" remote get-url origin 2>/dev/null)" || return 1
+  case "$url" in
+    https://github.com/sendbird/*|git@github.com:sendbird/*|ssh://git@github.com/sendbird/*) ;;
+    *) return 1 ;;
+  esac
+  email="$(git -C "$top" config user.email 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+  case "$email" in
+    *@sendbird.com) printf '%s\n' "$top" ;;
+    *) return 1 ;;
+  esac
+}
+
+# repo_names_symbol <top> <symbol> : 0 when a source file of the repository at <top> names <symbol>, tracked or
+# untracked (ignored files do not count): the text itself for a plain name, and for Type.member a file that
+# names Type and has the member as a whole word. A plain name counts as text, as source_supports_symbol counts
+# it, because the symbol list takes SendbirdChat out of `import SendbirdChatSDK`.
+repo_names_symbol() {
+  local top="$1" symbol="$2" base member
+  base="${symbol%%.*}"
+  if [ "$base" = "$symbol" ]; then
+    git -C "$top" grep -q -I --untracked -F -e "$base" -- \
+      '*.swift' '*.h' '*.m' '*.mm' '*.kt' '*.java' '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' 2>/dev/null
+  else
+    member="${symbol#*.}"
+    git -C "$top" grep -q -I --untracked --all-match -E -e "$base" -e "(^|[^A-Za-z0-9_])${member}([^A-Za-z0-9_]|\$)" -- \
+      '*.swift' '*.h' '*.m' '*.mm' '*.kt' '*.java' '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' 2>/dev/null
+  fi
+}
+
+# drop_repo_symbols <dir> <symbols> : prints the symbols (one per line) still to be checked against cited
+# sources. In a Sendbird SDK's own repository (sendbird_sdk_repo_root of <dir>), a symbol that the
+# repository's own source files already name (repo_names_symbol) is dropped: the SDK's code is where its API
+# is written, and a dependency it already calls is one it builds against. Anywhere else, a customer's project
+# above all, every symbol is printed, so the checks there are unchanged and a declaration the model writes in
+# an app still never counts as a source.
+drop_repo_symbols() {
+  local top symbol
+  if ! top="$(sendbird_sdk_repo_root "$1")"; then printf '%s\n' "$2"; return 0; fi
+  while IFS= read -r symbol; do
+    [ -n "$symbol" ] || continue
+    repo_names_symbol "$top" "$symbol" || printf '%s\n' "$symbol"
+  done <<< "$2"
+}
+
 # answer_on_screen : 0 when the customer reads the conversation as it goes, in the terminal or the VS Code
 # extension (CLAUDE_CODE_ENTRYPOINT cli or claude-vscode, as hooks/first-run-notice.sh reads it), and the run
 # is not a non-interactive one. `claude -p` (sdk-cli) and Agent SDK programs return only the last reply, and
@@ -439,7 +503,7 @@ patch_paths() {
 }
 # patch_is_new <path> : 0 when the patch creates <path> (Add File)
 patch_is_new() {
-  jget '.tool_input.command' | grep -Fxq -- "*** Add File: $1"
+  jget '.tool_input.command' | grep -Fx -- "*** Add File: $1" >/dev/null
 }
 # patch_added [<path>] : the lines the patch adds (without the leading +), for one file or for all
 patch_added() {
@@ -462,8 +526,8 @@ patch_added() {
 # "fix the failing CI") counts too: ./gradlew test, swift test, xcodebuild test, and npm test build or run the project, and in
 # a 2026-11 audit "테스트 돌려 줘" on an iOS app was denied its xcodegen and the tests never ran.
 prompt_asks_build() {
-  printf '%s' "$1" | grep -Eiq '\b(type-?check(s|ed|ing)?|tsc|xcodebuild|gradlew|assemble(debug|release)|compil(e|es|ed|ing|er))\b|\b(run|do|try|start|kick off)[[:space:]]+(a[[:space:]]+|the[[:space:]]+|an?[[:space:]]+)?(build|typecheck)\b|\bbuild[[:space:]]+(it|and[[:space:]]+(run|launch|test)|(the|my|this|your|our)[[:space:]]+(app|project|code|ios app|android app|web app))\b|\b(build|bundler|gradle|xcode|metro|webpack|vite)[[:space:]]+(error|errors|fails?|failed|failure|failing|log|output)\b|빌드|컴파일|타입[[:space:]]*체크|타입[[:space:]]*검사' && return 0
-  printf '%s' "$1" | grep -Eiq '\b(run|rerun|re-run|execute|kick off|start)[[:space:]]+((the|my|our|all|unit|ui|integration|e2e|instrumented|failing|existing|test)[[:space:]]+)*(tests?|test suites?|specs?)\b|\b(npm|yarn|pnpm|bun|swift|xcodebuild|gradlew)[[:space:]]+test\b|\bfailing[[:space:]]+(ci|tests?|checks?)\b|\b(ci|tests?)[[:space:]]+((is|are)[[:space:]]+)?(failing|fails|failed|broken|red)\b|테스트[[:space:]]*(를|을|가|도|만)?[[:space:]]*(돌려|돌리|실행|통과|깨|실패)'
+  grep -Eiq '\b(type-?check(s|ed|ing)?|tsc|xcodebuild|gradlew|assemble(debug|release)|compil(e|es|ed|ing|er))\b|\b(run|do|try|start|kick off)[[:space:]]+(a[[:space:]]+|the[[:space:]]+|an?[[:space:]]+)?(build|typecheck)\b|\bbuild[[:space:]]+(it|and[[:space:]]+(run|launch|test)|(the|my|this|your|our)[[:space:]]+(app|project|code|ios app|android app|web app))\b|\b(build|bundler|gradle|xcode|metro|webpack|vite)[[:space:]]+(error|errors|fails?|failed|failure|failing|log|output)\b|빌드|컴파일|타입[[:space:]]*체크|타입[[:space:]]*검사' <<<"$1" && return 0
+  grep -Eiq '\b(run|rerun|re-run|execute|kick off|start)[[:space:]]+((the|my|our|all|unit|ui|integration|e2e|instrumented|failing|existing|test)[[:space:]]+)*(tests?|test suites?|specs?)\b|\b(npm|yarn|pnpm|bun|swift|xcodebuild|gradlew)[[:space:]]+test\b|\bfailing[[:space:]]+(ci|tests?|checks?)\b|\b(ci|tests?)[[:space:]]+((is|are)[[:space:]]+)?(failing|fails|failed|broken|red)\b|테스트[[:space:]]*(를|을|가|도|만)?[[:space:]]*(돌려|돌리|실행|통과|깨|실패)' <<<"$1"
 }
 
 # uses_sendbird <dir> : 0 when the project in <dir> uses a Sendbird SDK. The guards that read code or answers
@@ -670,7 +734,7 @@ trace_lines() {
   return 0
 }
 # trace_has <line> : 0 when this turn's trace has that exact line
-trace_has() { trace_lines | grep -Fxq -- "$1"; }
+trace_has() { trace_lines | grep -Fx -- "$1" >/dev/null; }
 # curated_paths : the knowledge/curated/**/*.md paths named in the text on stdin, one per line
 curated_paths() { grep -Eo 'knowledge/curated/[A-Za-z0-9_./-]+\.md' | awk '!seen[$0]++'; }
 # latest_calls : one "latest <kind> <name>" line per latest-version.sh call in the command on stdin
@@ -723,8 +787,8 @@ destructive_targets() {
 }
 # prompt_confirms <text> : 0 when the text says yes to a pending action and does not say no
 prompt_confirms() {
-  printf '%s' "$1" | grep -Eiq "(^|[^a-z])(no|not|don'?t|do not|never|cancel|stop|wait)([^a-z]|$)|아니|하지 ?마|말아|취소|멈춰|중단|잠깐" && return 1
-  printf '%s' "$1" | grep -Eiq '(^|[^a-z])(yes|yep|confirm(ed)?|approved?|go ahead|proceed|do it|delete (it|them)|ok(ay)?)([^a-z]|$)|네|예|응|좋아|확인|승인|진행|지워|삭제해|해 ?줘|해도 ?(돼|좋아)'
+  grep -Eiq "(^|[^a-z])(no|not|don'?t|do not|never|cancel|stop|wait)([^a-z]|$)|아니|하지 ?마|말아|취소|멈춰|중단|잠깐" <<<"$1" && return 1
+  grep -Eiq '(^|[^a-z])(yes|yep|confirm(ed)?|approved?|go ahead|proceed|do it|delete (it|them)|ok(ay)?)([^a-z]|$)|네|예|응|좋아|확인|승인|진행|지워|삭제해|해 ?줘|해도 ?(돼|좋아)' <<<"$1"
 }
 
 # answer_json_block <text> : the last ```json fenced block of an answer (the run summary), or nothing
@@ -742,7 +806,7 @@ answer_asks_app_id() {
       and any((.questions // [])[]; tostring | test("app[ _-]?id|앱 ?id"; "i"))' >/dev/null 2>&1
     return
   fi
-  printf '%s\n' "$1" | grep -Ei '(app[ _-]?id|앱 ?id)' | grep -Eiq '\?|알려 ?(주|줘)|입력해 ?(주|줘)'
+  printf '%s\n' "$1" | grep -Ei '(app[ _-]?id|앱 ?id)' | grep -Ei '\?|알려 ?(주|줘)|입력해 ?(주|줘)' >/dev/null
 }
 
 # CHAT_INIT_RE : a Chat SDK init call (iOS initialize, Android and JS init)

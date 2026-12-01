@@ -22,8 +22,8 @@ if ! grep "${opts[@]}" -qE "$field" "$src"; then echo 0; exit 0; fi
 # a call to onLoginSucceeded: a method call on iOS and Android (LoginService().onLoginSucceeded(...)),
 # a function call in React Native (await onLoginSucceeded(userId)), never its own definition
 calls() {
-  if [ "$1" = rn ]; then xargs -0 grep -hE 'onLoginSucceeded\(' 2>/dev/null | grep -vE 'function[[:space:]]+onLoginSucceeded|onLoginSucceeded[[:space:]]*=' | grep -q .
-  else xargs -0 grep -lE '[.]onLoginSucceeded\(' 2>/dev/null | grep -q .; fi
+  if [ "$1" = rn ]; then xargs -0 grep -hE 'onLoginSucceeded\(' 2>/dev/null | grep -vE 'function[[:space:]]+onLoginSucceeded|onLoginSucceeded[[:space:]]*=' | grep . >/dev/null
+  else xargs -0 grep -lE '[.]onLoginSucceeded\(' 2>/dev/null | grep . >/dev/null; fi
 }
 if grep "${opts[@]}" -lE --null "${inc[@]}" "$field" "$src" | calls "$1" \
   || grep "${opts[@]}" -qF 'sb_login_user_id' "$src" \

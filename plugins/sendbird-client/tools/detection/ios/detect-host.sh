@@ -17,10 +17,10 @@ uikit_entry() {
   local d="$1"
   find "$d" -type f -name '*.swift' -not -path '*/node_modules/*' -not -path '*/.git/*' -print0 2>/dev/null \
     | xargs -0 grep -lE '^[[:space:]]*@(main|UIApplicationMain)([^A-Za-z0-9_]|$)' 2>/dev/null \
-    | tr '\n' '\0' | xargs -0 grep -lE 'UIApplicationDelegate([^A-Za-z0-9_]|$)' 2>/dev/null | grep -q . && return 0
+    | tr '\n' '\0' | xargs -0 grep -lE 'UIApplicationDelegate([^A-Za-z0-9_]|$)' 2>/dev/null | grep . >/dev/null && return 0
   file_contains "$d" "*.swift" '(^|[^A-Za-z0-9_.])UIApplicationMain[[:space:]]*\(' && return 0
   find "$d" -type f -name '*.storyboard' -not -name 'LaunchScreen.storyboard' \
-    -not -path '*/node_modules/*' -not -path '*/.git/*' 2>/dev/null | grep -q .
+    -not -path '*/node_modules/*' -not -path '*/.git/*' 2>/dev/null | grep . >/dev/null
 }
 
 swiftui=0; uikit=0

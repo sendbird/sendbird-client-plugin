@@ -17,13 +17,13 @@ text="$(printf '%s' "$HOOK_JSON" | jq -r '.tool_response.content[]?.text // empt
 [ -n "$text" ] || exit 0
 
 needs_cite=0
-printf '%s' "$text" | grep -Eq '```' && needs_cite=1
-printf '%s' "$text" | grep -Eq '\b[A-Z][A-Za-z0-9]*(Channel|Message|Manager|Delegate|Handler|Params|Provider|Module)\b' && needs_cite=1
-printf '%s' "$text" | grep -Eq 'https?://[A-Za-z0-9./_-]+' && needs_cite=1
+grep -Eq '```' <<<"$text" && needs_cite=1
+grep -Eq '\b[A-Z][A-Za-z0-9]*(Channel|Message|Manager|Delegate|Handler|Params|Provider|Module)\b' <<<"$text" && needs_cite=1
+grep -Eq 'https?://[A-Za-z0-9./_-]+' <<<"$text" && needs_cite=1
 [ "$needs_cite" -eq 0 ] && exit 0
 
 # A file:line citation needs a file name with an extension, so a time such as 10:30 does not count.
-if printf '%s' "$text" | grep -Eiq '(source:|verified against|from sendbird/|#discussions/|[A-Za-z0-9_-]\.[A-Za-z0-9]+:[0-9]+\b|knowledge/(imports|curated)/)'; then
+if grep -Eiq '(source:|verified against|from sendbird/|#discussions/|[A-Za-z0-9_-]\.[A-Za-z0-9]+:[0-9]+\b|knowledge/(imports|curated)/)' <<<"$text"; then
   exit 0
 fi
 # The person sees the systemMessage; only Claude reads the reason, so the instruction stays there.

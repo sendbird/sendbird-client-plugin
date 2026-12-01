@@ -44,7 +44,7 @@ if [ -d "$target" ]; then
         | (.value | types) as $t | select($t != null)
         | "\(if .key == "." then $n else $n + "/" + (.key | ltrimstr("./")) end)\t\($t)"
       else empty end' "$pj" 2>/dev/null || true)"
-  if ! printf '%s\n' "$entries" | grep -q "^${name}"$'\t'; then
+  if ! grep -q "^${name}"$'\t' <<<"$entries"; then
     rel="$(jq -r '.types // .typings // empty' "$pj" 2>/dev/null || true)"
     [ -n "$rel" ] && [ -f "$target/$rel" ] || rel="index.d.ts"
     [ -f "$target/$rel" ] && entries="$name"$'\t'"$rel"$'\n'"$entries"

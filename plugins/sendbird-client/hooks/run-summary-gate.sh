@@ -91,7 +91,7 @@ fix_question='(적용할까요|적용해도 될까요|고칠까요|수정할까�
 request="$(turn_user_prompt)"
 consent=""
 refusal=""
-if [ -n "$request" ] && ! printf '%s' "$request" | grep -Eiq "$no_consent_re"; then
+if [ -n "$request" ] && ! grep -Eiq "$no_consent_re" <<<"$request"; then
   consent="$(printf '%s' "$request" | grep -Eio "$consent_re" | head -1)"
 elif [ -n "$request" ]; then
   refusal="$(printf '%s' "$request" | grep -Eio "$no_consent_re" | head -1)"
@@ -172,8 +172,8 @@ if [ -n "$block" ] && printf '%s' "$block" | jq -e 'type == "object"' >/dev/null
     | select(.action != "deleted") | .path | strings | select(test("^(/|\\.\\./)") | not)' 2>/dev/null)"
   while IFS= read -r step; do
     [ -n "$step" ] && [ -n "$changed" ] || continue
-    printf '%s' "$step" | grep -Eiq "$helper_verb" || continue
-    printf '%s' "$step" | grep -Eiq "$auth_word" || continue
+    grep -Eiq "$helper_verb" <<<"$step" || continue
+    grep -Eiq "$auth_word" <<<"$step" || continue
     found=""
     while IFS= read -r id; do
       [ "${#id}" -ge 4 ] || continue
@@ -220,7 +220,7 @@ if [ -n "$block" ] && [ -n "$state_dir" ] && printf '%s' "$block" | jq -e 'type 
       else
         added=""
       fi
-      printf '%s' "$added" | grep -Eq "$CHAT_INIT_RE" && init_file="$rel"
+      grep -Eq "$CHAT_INIT_RE" <<<"$added" && init_file="$rel"
     done < <(printf '%s' "$block" | jq -r '(.changes // []) | if type == "array" then .[] else empty end | objects
       | select(.action != "deleted") | [.path, .action] | map(strings) | select(length == 2) | @tsv' 2>/dev/null)
     if [ -n "$init_file" ] && [ "$named" -eq 0 ]; then
@@ -246,7 +246,7 @@ problem_kind() {
 }
 # sent_kind <kind> : 0 when a block in this stop chain already sent that kind back. The record keeps
 # one line per block, each listing that block's kinds separated by commas.
-sent_kind() { tr ',' '\n' < "$mark" 2>/dev/null | grep -Fxq "$1"; }
+sent_kind() { tr ',' '\n' < "$mark" 2>/dev/null | grep -Fx "$1" >/dev/null; }
 if [ "$active" = "true" ]; then
   [ "$(wc -l < "$mark" | tr -d ' ')" -ge 2 ] && exit 0
   fresh=""
