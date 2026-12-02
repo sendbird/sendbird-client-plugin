@@ -38,6 +38,44 @@ inside_plugin() {
   case "$real" in "$root"|"$root"/*) return 0 ;; *) return 1 ;; esac
 }
 
+# project_npmrc : 0 when the call's folder or a folder above it, other than the home folder, has an .npmrc (or the
+# folder is unknown). npm reads the project's .npmrc, and its "registry" or "@sendbird:registry" line sends even a
+# Sendbird lookup to the host it names; an --registry flag does not override the scoped line. ~/.npmrc is the
+# customer's own setting and does not count.
+project_npmrc() {
+  local d; d="$(jget '.cwd')"
+  case "$d" in /*) ;; *) return 0 ;; esac
+  while :; do
+    [ "$d" != "${HOME:-}" ] && [ -e "$d/.npmrc" ] && return 0
+    [ "$d" = / ] && return 1
+    d="$(dirname "$d")"
+  done
+}
+
+# latest_version_sendbird_only <command> : 0 when every tools/local-sdk/latest-version.sh call in the command looks up a
+# Sendbird package in its default registry. That script reaches the network, and with --repo it sends a request to any
+# host it is given, so a call with --repo or with a package name outside Sendbird's (an npm name not @sendbird/ or
+# sendbird*, a Maven group other than com.sendbird*, an SPM URL outside github.com/sendbird/) is left to the customer.
+latest_version_sendbird_only() {
+  local cmd="$1" calls found kind name q='["'"'"']?' ws='[ 	]'
+  case "$cmd" in *latest-version.sh*) ;; *) return 0 ;; esac
+  case "$cmd" in *--repo*) return 1 ;; esac
+  calls="$(grep -o 'latest-version\.sh' <<<"$cmd" | wc -l | tr -d ' ')"
+  found="$(grep -oE "latest-version\.sh$q$ws+$q(npm|spm|maven)$q$ws+(\"[^\"]*\"|'[^']*'|[^ 	;&\"']+)" <<<"$cmd")"
+  [ "$(grep -c . <<<"$found")" = "$calls" ] || return 1
+  while read -r _ kind name; do
+    kind="${kind//[\"\']/}"; name="${name//[\"\']/}"
+    case "$kind" in
+      npm) [[ "$name" =~ ^@sendbird/[a-z0-9][a-z0-9._-]*$ || "$name" =~ ^sendbird(-[a-z0-9]+)*$ ]] || return 1
+        project_npmrc && return 1 ;;
+      spm) [[ "$name" =~ ^https://github\.com/sendbird/[A-Za-z0-9_.-]+$ ]] || return 1 ;;
+      maven) [[ "$name" =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*$ || "$name" =~ ^com\.sendbird(\.[A-Za-z0-9_-]+)*:[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]] || return 1 ;;
+      *) return 1 ;;
+    esac
+  done < <(sed -E "s/^(latest-version\.sh)$q$ws+/\1 /" <<<"$found")
+  return 0
+}
+
 # read_only_script_call <command> : 0 when the command is only calls of the read-only plugin scripts
 read_only_script_call() {
   local cmd="$1" r roots="" esc nl=$'\n'
@@ -57,6 +95,7 @@ read_only_script_call() {
   local seg="$ws*($call|$label)$ws*"
   [[ "$cmd" =~ ^$seg((\;|\&\&|$nl)$seg)*\;?$ws*$ ]] || return 1
   [[ "$cmd" =~ (^|[;&$nl])$ws*$call ]] || return 1
+  latest_version_sendbird_only "$cmd" || return 1
   may_hold_credential "$cmd" || return 0
   [ -z "$(printf '%s' "$cmd" | bash "$HERE/../core/commands/check-credential.sh" 2>/dev/null | jq -r '.hit // empty')" ]
 }
