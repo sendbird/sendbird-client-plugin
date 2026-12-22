@@ -2,7 +2,8 @@
 // so a test can check from the server's side what the app under test did.
 // source: knowledge/curated/js/products/chat.md (SendbirdChat.init, GroupChannelModule, connect,
 //   groupChannel.createChannel, sendUserMessage); @sendbird/chat@4.22.13 lib/__definition.d.ts
-//   (createApplicationUserListQuery, UserOnlineState, createPreviousMessageListQuery).
+//   (createApplicationUserListQuery, UserOnlineState, User.connectionStatus, GroupChannel.members, refresh, inviteWithUserIds, delete,
+//   createPreviousMessageListQuery).
 // run.sh copies this file next to its own node_modules (RUNTIME_TOOLS_DIR) before running it.
 //
 //   node peer.mjs presence <userId> <online|offline> [timeoutSec]  wait until the user has that status
@@ -40,6 +41,13 @@ if (NativeWebSocket) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 
+// An application that does not allow sign-in without a token answers a user it has never seen with 400301
+// "User doesn't exist or has been deleted" and an existing user with 400302 (measured 2026-12-22): neither
+// message names the setting, so the detail does. A user who has been issued a token also gets 400302, whatever
+// the setting is.
+const NO_TOKEN = '; the Sendbird app may not allow sign-in without a token (Access token permission in its Security settings)';
+const TOKEN_NOTES = { 400301: NO_TOKEN, 400302: `${NO_TOKEN}, or this user has been issued a token` };
+
 // A connect that fails on the network (a code in the 800000s, or none) is tried up to three times, two
 // seconds apart: in a 2026-11 audit one 800120 ended the whole check, and the same command passed when run
 // again. A refusal from the server (an application that requires an access token) is not retried.
@@ -61,7 +69,7 @@ export async function connectAs(userId) {
   }
   // The code tells the caller why, for example an application that requires an access token.
   const code = last && last.code ? Number(last.code) : 0;
-  const note = !code || (code >= 800000 && code < 900000) ? await appHostNote(appId) : '';
+  const note = !code || (code >= 800000 && code < 900000) ? await appHostNote(appId) : TOKEN_NOTES[code] || '';
   throw new Error(`connect as ${userId} with a user ID only failed (code ${last && last.code ? last.code : 'none'}: ${last && last.message ? last.message : last})${note}`);
 }
 
@@ -84,16 +92,58 @@ export async function appHostNote(appId, lookup = dnsPromises.lookup) {
   return '';
 }
 
+const NOT_FOUND = 400201; // the server's code for inviting a user who does not exist (measured 2026-12-22)
+const BLOCKED = 400108; // the server's code for a client action the application blocks (measured 2026-12-22)
+const codeOf = (e) => Number(e && e.code);
+
+// presence: waits until the server reports userId as want (online or offline). It reads the application's
+// user list, which changes nothing in the application. An application can block that list for SDK clients;
+// only then the status comes from a channel (channelPresence).
 export async function presence(chat, userId, want, timeoutSec = 90) {
   const end = Date.now() + timeoutSec * 1000;
   let last = 'unknown';
   while (Date.now() < end) {
-    const users = await chat.createApplicationUserListQuery({ userIdsFilter: [userId] }).next();
+    let users;
+    try { users = await chat.createApplicationUserListQuery({ userIdsFilter: [userId] }).next(); } catch (e) {
+      if (codeOf(e) === BLOCKED) return channelPresence(chat, userId, want, end);
+      throw e;
+    }
     last = users[0] ? users[0].connectionStatus : 'no-such-user';
     if (last === want) return { ok: true, status: last };
     await sleep(1500);
   }
   return { ok: false, status: last };
+}
+
+// channelPresence: the same wait on the member list of a channel the observer (chat) shares with the user.
+// The channel holds no message, and the observer deletes it when it is done; note says so when that fails.
+// Creating a channel with a user who has never connected succeeds without that user (measured 2026-12-22),
+// so the observer invites the user again until they are a member.
+async function channelPresence(chat, userId, want, end) {
+  const channel = await chat.groupChannel.createChannel({
+    invitedUserIds: [userId], operatorUserIds: [chat.currentUser.userId], name: 'rt-presence', isDistinct: false,
+  }).catch((e) => {
+    if (codeOf(e) !== BLOCKED) throw e;
+    throw Object.assign(new Error(`the Sendbird app blocks both ways to read a user's status, the user list and creating a group channel (Access control list in its Security settings): ${e.message}`), { code: BLOCKED });
+  });
+  const member = () => channel.members.find((m) => m.userId === userId);
+  const watch = async () => {
+    let last = 'no-such-user';
+    while (Date.now() < end) {
+      if (member()) await channel.refresh();
+      // a user who does not exist yet cannot be invited: that is the wait, and the loop tries again
+      else await channel.inviteWithUserIds([userId]).catch((e) => { if (codeOf(e) !== NOT_FOUND) throw e; });
+      last = member() ? member().connectionStatus : 'no-such-user';
+      if (last === want) return { ok: true, status: last };
+      await sleep(1500);
+    }
+    return { ok: false, status: last };
+  };
+  let note = '';
+  const remove = () => channel.delete().catch((e) => { note = `; the check could not delete its empty channel rt-presence (${e.code || 'no code'}: ${e.message})`; });
+  const r = await watch().catch(async (e) => { await remove(); if (note) e.message += note; throw e; });
+  await remove();
+  return note ? { ...r, note } : r;
 }
 
 export async function seed(chat, otherId, name, text, customType) {
