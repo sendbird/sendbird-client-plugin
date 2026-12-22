@@ -214,7 +214,7 @@ test_pid=$!
 
 signal() { "$adb" -s "$serial" shell "mkdir -p $rtdir && touch $rtdir/$1" >/dev/null 2>&1; }
 if pres="$(peer presence "$RT_USER_A" online 180)"; then
-  step connect true "server reports $RT_USER_A online$(jq -r '.note // empty' <<<"$pres")"
+  step connect true "server reports $RT_USER_A online"
   if [ "$RT_CHAT_UI" = 1 ] && kill -0 "$test_pid" 2>/dev/null; then
     if [ "$RT_DIRECT" = 1 ]; then
       found="$(peer find-expect "$RT_USER_B" "$RT_USER_A" "$a1" 240)"
@@ -244,7 +244,7 @@ if pres="$(peer presence "$RT_USER_A" online 180)"; then
     fi
   fi
 else
-  step connect false "$(jq -r --arg u "$RT_USER_A" '.error // "server reports \($u) \(.status // "unknown") after 180s\(.note // "")"' <<<"$pres")"; signal abort
+  step connect false "$(jq -r --arg u "$RT_USER_A" '.error // "server reports \($u) \(.status // "unknown") after 180s"' <<<"$pres")"; signal abort
 fi
 signal release
 wait "$test_pid"

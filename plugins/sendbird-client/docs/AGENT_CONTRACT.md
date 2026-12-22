@@ -37,15 +37,6 @@ Accepted sources, in order:
 
 The source must contain the symbol or exact signature. A related page is not evidence. If a symbol cannot be verified, do not emit it. Report what was checked.
 
-### SDK on a newer major than the curated knowledge
-
-`newerMajors` in the detection result (`tools/detection/detect.sh`) lists each SDK whose installed major is above the major its curated product file was verified against (`coveredMajor`, from that file's `last-verified-against` stamp). For such a product the curated docs and the templates describe the older major, and a major release can rename or remove any of their names. For that product:
-
-- Do not emit a name from the curated docs, the templates, or memory on the strength of those sources alone. Source 2 above comes first: read the installed SDK with `tools/local-sdk/read-surface.sh` and emit only names it shows, with their exact signatures. Use the curated docs only for what the installed surface confirms, and say in the answer that the plugin's curated knowledge covers major `coveredMajor` and the project uses major `major`.
-- Documentation must match the installed major (section 2, source 4). A page written for the older major is not evidence.
-- When the surface cannot be read (no installed package, a binary the tool cannot open), say "I don't know" with what was checked, and stop before writing code for that product.
-- A request to move the project to a newer major goes to upgrade-sdk, which plans it from `knowledge/curated/<platform>/cross-cutting/migration.md`.
-
 ### Cite the curated entry
 
 When a curated entry or section matches the case, the fact comes from that entry. Cite it by the public page the entry gives for that fact: the `https://sendbird.com/docs/...` page or the public `sendbird/*` source file (a `/blob/` or `/raw/` link) that the entry names next to it. The customer can open that page, and the plugin's own files (`knowledge/curated/...`) are not in the customer's project. Cite the curated entry itself, as `<curated path>` "<heading>" (or `<curated path>:<line>`), only when the entry gives no such page for the fact, for example a fact verified against an installed SDK interface. Never cite a page the entry does not give for that fact. A community case or an issue that the entry cites may follow the citation, but never replaces it. The same rule holds for a `source:` comment in the customer's code: write the public page when the entry gives one, and the curated path otherwise.

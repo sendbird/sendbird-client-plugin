@@ -38,19 +38,6 @@
         }
       }
     },
-    "newerMajors": {
-      "type": "array",
-      "description": "Sendbird SDKs on a newer major version than the curated knowledge covers, as detection-result.schema.json describes. Optional: profiles written before this field existed do not have it.",
-      "items": {
-        "type": "object",
-        "required": ["product", "major", "coveredMajor"],
-        "properties": {
-          "product": { "type": "string", "enum": ["chat", "uikit", "desk", "calls", "live"] },
-          "major": { "type": "integer", "minimum": 0 },
-          "coveredMajor": { "type": "integer", "minimum": 0 }
-        }
-      }
-    },
     "region": { "type": "string" },
     "schemaVersion": { "type": "integer" },
     "detectedAt": { "type": "string", "format": "date-time" },

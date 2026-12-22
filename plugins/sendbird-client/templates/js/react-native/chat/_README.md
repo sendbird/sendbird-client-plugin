@@ -9,7 +9,6 @@ declarations (feature files against 4.22.11 and 4.22.14).
 Sources: (source: knowledge/curated/js/products/chat.md) (source: https://sendbird.com/docs/chat/sdk/v4/javascript/ref/classes/_sendbird_chat_groupChannel.GroupChannel.html) (source: https://sendbird.com/docs/chat/sdk/v4/javascript/ref/classes/_sendbird_chat.default.html)
 
 ## Files
-- `config.ts` — the config module `connect.ts` imports `SENDBIRD_APP_ID` from.
 - `connect.ts` — `SendbirdChat.init` + `connectUser(userId, accessToken?)`.
 - `PushRegistration.ts` — register and unregister the native FCM or APNs token.
 - `FileMessageUpload.ts` — send a picked image or document (`{ uri, name, type }`), resend a failed file message. No upload progress on React Native (see the file header).
@@ -21,7 +20,7 @@ Sources: (source: knowledge/curated/js/products/chat.md) (source: https://sendbi
 ## How to splice
 1. `npm install @sendbird/chat`
 2. Import `sb` / call `connectUser(...)` after login.
-3. App ID read per the profile `tier2.appIdSource` (knowledge/curated/js/setup.md "App ID") — never ask the customer to add a bundler; access/session tokens are secrets. `connect.ts` imports it from `./config`: export it from the project's config module (`config.ts` shows one), never with `process.env` in a bare React Native project.
+3. App ID read per the profile `tier2.appIdSource` (knowledge/curated/js/setup.md "App ID") — never ask the customer to add a bundler; access/session tokens are secrets.
 
 The feature files below assume a connected `sb` and a loaded group channel. Copy only the files the app needs.
 

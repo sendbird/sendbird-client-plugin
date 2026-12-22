@@ -28,9 +28,6 @@ Run `bash "${CLAUDE_PLUGIN_ROOT}/tools/detection/detect.sh" <project-dir>`.
 ## Old major versions
 If the project still uses Chat SDK v3 (imports from `com.sendbird.android` such as `SendBird.init`) or UIKit v2, read `${CLAUDE_PLUGIN_ROOT}/knowledge/curated/android/cross-cutting/migration.md` before writing code, and upgrade in the order it gives (Chat SDK first, then UIKit). The curated product docs and templates use Chat SDK v4 and UIKit v3 names, which the old majors do not have: say so, and upgrade only when the customer asks for it.
 
-## Newer major versions
-When the detection result lists the product in `newerMajors`, the project is on a newer major than the curated docs and templates were verified against. Follow `${CLAUDE_PLUGIN_ROOT}/docs/AGENT_CONTRACT.md` section 2 "SDK on a newer major than the curated knowledge": take every name from the installed SDK with `${CLAUDE_PLUGIN_ROOT}/tools/local-sdk/read-surface.sh`, and say which major the curated knowledge covers.
-
 ## Templates
 Splice from `templates/android/{view|compose}/{product}/` matching the detected host + product.
 

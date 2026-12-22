@@ -198,7 +198,7 @@ runner_env=(TEST_RUNNER_RT_USER_A="$RT_USER_A" TEST_RUNNER_RT_STEPS_FILE="$out/s
 test_pid=$!
 
 if pres="$(peer presence "$RT_USER_A" online 240)"; then
-  step connect true "server reports $RT_USER_A online$(jq -r '.note // empty' <<<"$pres")"
+  step connect true "server reports $RT_USER_A online"
   if [ "$RT_CHAT_UI" = 1 ] && kill -0 "$test_pid" 2>/dev/null; then
     if [ "$RT_DIRECT" = 1 ]; then
       found="$(peer find-expect "$RT_USER_B" "$RT_USER_A" "$RT_TEXT_A1" 240)"
@@ -230,7 +230,7 @@ if pres="$(peer presence "$RT_USER_A" online 240)"; then
     fi
   fi
 else
-  step connect false "$(jq -r --arg u "$RT_USER_A" '.error // "server reports \($u) \(.status // "unknown") after 240s\(.note // "")"' <<<"$pres")"
+  step connect false "$(jq -r --arg u "$RT_USER_A" '.error // "server reports \($u) \(.status // "unknown") after 240s"' <<<"$pres")"
   touch "$out/.rt-abort"
 fi
 touch "$out/.rt-release"

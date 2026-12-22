@@ -14,7 +14,6 @@
     "existingIntegration",
     "products",
     "legacyMajors",
-    "newerMajors",
     "region",
     "schemaVersion",
     "detectedAt",
@@ -103,39 +102,6 @@
           },
           "package": {
             "type": "string"
-          }
-        }
-      }
-    },
-    "newerMajors": {
-      "type": "array",
-      "description": "Sendbird SDKs on a newer major version than the plugin's curated knowledge covers (tools/detection/common/detect-newer-majors.sh). major is the installed major; coveredMajor is the highest major named in the `last-verified-against` stamp of knowledge/curated/<platform>/products/<product>.md. Empty when every SDK with an exact version is on a covered major.",
-      "items": {
-        "type": "object",
-        "required": [
-          "product",
-          "major",
-          "coveredMajor"
-        ],
-        "additionalProperties": false,
-        "properties": {
-          "product": {
-            "type": "string",
-            "enum": [
-              "chat",
-              "uikit",
-              "desk",
-              "calls",
-              "live"
-            ]
-          },
-          "major": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "coveredMajor": {
-            "type": "integer",
-            "minimum": 0
           }
         }
       }

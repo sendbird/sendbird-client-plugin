@@ -9,15 +9,13 @@ struct SendbirdErrorView {
     /// true when the user has to sign in again (the token or the user is no longer valid)
     let signInAgain: Bool
 
-    /// tokenSent: whether connect sent a session token. Without one, 400301 (a user the application has
-    /// never seen) and 400302 mean the application does not allow connecting with a user ID alone, or this
-    /// user has been issued a token; signing in again sends no token either, so the text points at the
-    /// token hook instead.
+    /// tokenSent: whether connect sent a session token. Without one, 400302 means the application does
+    /// not allow connecting with a user ID alone, or this user has been issued a token; signing in again
+    /// sends no token either, so the text points at the token hook instead.
     init(_ error: SBError, tokenSent: Bool = true) {
         code = error.code
         switch error.code {
-        case ChatError.userNotExist.rawValue where !tokenSent,          // 400301
-             ChatError.accessTokenNotValid.rawValue where !tokenSent:   // 400302
+        case ChatError.accessTokenNotValid.rawValue where !tokenSent:   // 400302
             text = "Sign-in needs a session token (\(error.code)). Return one from TokenProvider.fetchSessionToken."
             signInAgain = true
         case ChatError.userDeactivated.rawValue,          // 400300
