@@ -28,12 +28,16 @@ Run `bash "${CLAUDE_PLUGIN_ROOT}/tools/detection/detect.sh" <project-dir>`.
 ## Old major versions
 If the project still uses Chat SDK v3 (imports from `com.sendbird.android` such as `SendBird.init`) or UIKit v2, read `${CLAUDE_PLUGIN_ROOT}/knowledge/curated/android/cross-cutting/migration.md` before writing code, and upgrade in the order it gives (Chat SDK first, then UIKit). The curated product docs and templates use Chat SDK v4 and UIKit v3 names, which the old majors do not have: say so, and upgrade only when the customer asks for it.
 
+## Newer major versions
+When the detection result lists the product in `newerMajors`, the project is on a newer major than the curated docs and templates were verified against. Follow `${CLAUDE_PLUGIN_ROOT}/docs/AGENT_CONTRACT.md` section 2 "SDK on a newer major than the curated knowledge": take every name from the installed SDK with `${CLAUDE_PLUGIN_ROOT}/tools/local-sdk/read-surface.sh`, and say which major the curated knowledge covers.
+
 ## Templates
 Splice from `templates/android/{view|compose}/{product}/` matching the detected host + product.
 
 ## Android acceptance checks
 - Preserve Groovy versus Kotlin DSL and read the exact dependency version from the module's build file or the version catalog (`gradle/libs.versions.toml`).
 - Confirm the `Application`, `Activity`, `Fragment`, or Compose owner responsible for initialization and cleanup.
+- Write the connect in the body of the app's sign-in function (a starter's `onLoginSucceeded`) and the disconnect in its sign-out function (`onLogout`), and keep each the only function with that name. When a screen needs the connect result, add a parameter with a default value (`fun onLoginSucceeded(userId: String, onResult: (Boolean) -> Unit = {})`) instead of an overload that calls itself, so existing callers still compile.
 - Treat View-based UIKit surfaces as interop inside Compose unless a verified Compose API exists.
 - Do not run Gradle tasks (such as `./gradlew :app:assembleDebug`) or look for a JDK or an Android SDK; this run does not build (contract section 3). When you wrote or changed chat screens on the Chat SDK without UIKit, run `bash "${CLAUDE_PLUGIN_ROOT}/tools/verify/check-written.sh" <project-dir> <the files you wrote>` instead, fix the errors it lists in those files, and run it again (up to three runs; contract section 3, "Type-check the Chat SDK screens you wrote"). Report its JSON result as the check `typecheck`. Never write SDK or JDK paths into the project (`local.properties`, `gradle.properties`).
 

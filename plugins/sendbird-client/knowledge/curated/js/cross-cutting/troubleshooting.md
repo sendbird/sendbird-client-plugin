@@ -11,7 +11,7 @@
 
 ### "This session token is invalid", or a user who used to connect without a token now can't
 
-- **Cause:** Once an access token or session token has been issued for a user, that user must always connect with a token, even if the application lets token-less users read and write.
+- **Cause:** Once an access token or session token has been issued for a user, that user must always connect with a token, even if the application lets token-less users read and write. The application can also refuse every user who connects without a token (Sendbird Dashboard, Settings > Application > Security > Access token permission). A user it has never seen then gets 400301 ("User doesn't exist or has been deleted") and an existing user gets 400302 (measured with `@sendbird/chat` 4.22.13). (source: https://sendbird.com/docs/chat/sdk/v4/javascript/application/authenticating-a-user/authentication — the setting)
 - **Fix:** Pass the token as the second argument, `sb.connect(userId, authToken)`. When the token expires, hand the SDK a fresh one from your server through the `SessionHandler` (see knowledge/curated/js/products/auth.md). (source: @sendbird/chat 4.22.13 lib/__definition.d.ts:4372 ; source: knowledge/curated/js/products/auth.md)
 - **Cases:** https://community.sendbird.com/t/issue-connecting-without-access-token-despite-read-write-permission-enabled/11125, https://community.sendbird.com/t/channelllist-infinite-loading/8932
 
