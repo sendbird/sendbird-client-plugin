@@ -7,6 +7,7 @@ the "Make first call" docs page, and the package's `lib/typescript` declarations
 1.2.0, `react-native`, and `react-native-permissions`). Not run on a device here.
 
 ## Files
+- `config.ts` — the config module `setup.ts` imports `SENDBIRD_APP_ID` from.
 - `setup.ts` — `initCalls()`, `authenticate(userId, accessToken?)`, `signOut()`, `requestCallPermissions()`,
   `listenForCalls(onRinging)`, `dial(calleeId, isVideoCall)`, `accept(call)`, `end(call)`. `listenForCalls` and
   `dial` hand back a `DirectCall` (the SDK sends call properties; `SendbirdCalls.getDirectCall` turns them into a call).
@@ -28,7 +29,8 @@ the "Make first call" docs page, and the package's `lib/typescript` declarations
    (Android/APNs) / `SendbirdCalls.ios_registerVoIPPushToken(voipToken)` (iOS VoIP); the `calls-incoming` skill
    covers the rest. Dialing out does not need push.
 6. App ID read per the profile `tier2.appIdSource` (knowledge/curated/js/setup.md "App ID") — never ask the
-   customer to add a bundler; the access token is a secret.
+   customer to add a bundler; the access token is a secret. `setup.ts` imports it from `./config`: export it from
+   the project's config module (`config.ts` shows one), never with `process.env` in a bare React Native project.
    Hand-off (`manualSteps`) holds only the steps in `knowledge/curated/js/products/calls.md` "Manual steps" (App ID, a token server when the app uses tokens, push credentials, and the `calls-incoming` skill as the next step when this run did not wire incoming-call push). No Calls doc has a dashboard step that enables Calls, so never tell the customer to enable Calls.
 
 ## Variations (see knowledge/curated/js/products/calls.md, all cited)
