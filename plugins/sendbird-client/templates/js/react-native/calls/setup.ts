@@ -5,18 +5,18 @@
 // @sendbird/calls-react-native 1.2.0 lib/typescript (verified 2026-10-17): SendbirdCallsModule.d.ts initialize 133,
 //   authenticate 140, deauthenticate 146, getDirectCall 127, dial 179, setListener 237; DirectCall.d.ts accept 58, end 66;
 //   types/Call.d.ts SendbirdCallListener.onRinging 12, DirectCallProperties.callId / isVideoCall, CallOptions 325.
-// Type-checked with tools/templates/compile-check-js.sh. App ID from the project's config module
-//   (./config.ts; Expo: process.env.EXPO_PUBLIC_SENDBIRD_APP_ID there); tokens are secrets.
+// Type-checked with tools/templates/compile-check-js.sh. App ID/user from env; tokens are secrets.
 
 import { Platform } from 'react-native';
 import Permissions, { PERMISSIONS } from 'react-native-permissions';
 import { SendbirdCalls, type DirectCall } from '@sendbird/calls-react-native';
-import { SENDBIRD_APP_ID } from './config'; // the project's config module (see config.ts)
+
+const APP_ID = process.env.SENDBIRD_APP_ID as string;
 
 export type { DirectCall };
 
 export function initCalls() {
-  SendbirdCalls.initialize(SENDBIRD_APP_ID);
+  SendbirdCalls.initialize(APP_ID);
 }
 
 // Call from the app's sign-in code (onLoginSucceeded), after the Chat connect when the app uses Chat.

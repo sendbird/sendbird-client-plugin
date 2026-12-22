@@ -340,7 +340,7 @@ if [ ! -f "$TOOLS/.ready-2" ]; then
   [ -f "$TOOLS/package.json" ] || echo '{"name":"sendbird-runtime-tools","private":true,"type":"module"}' > "$TOOLS/package.json"
   : > "$out/tools-install.log"
   limited "$out/tools-install.log" "installing harness tools" \
-    bash -c 'cd "$1" && npm install --no-audit --no-fund --silent @sendbird/chat@4.22.13 playwright@1.48.2 vite@6.4.6 @vitejs/plugin-react@4.3.4' _ "$TOOLS" \
+    bash -c 'cd "$1" && npm install --no-audit --no-fund --silent @sendbird/chat@4.22.13 playwright@1.48.2 vite@6.4.5 @vitejs/plugin-react@4.3.4' _ "$TOOLS" \
     || finish fail "$(install_failed $? "installing the harness tools" tools-install.log)" 1
   touch "$TOOLS/.ready-2"
 fi

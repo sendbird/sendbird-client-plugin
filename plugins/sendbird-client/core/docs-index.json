@@ -3,7 +3,7 @@
   "sources": [
     "https://sendbird.com/docs/llms.txt"
   ],
-  "count": 713,
+  "count": 712,
   "entries": [
     {
       "url": "https://sendbird.com/docs/calls/sdk/v1/android/features/authentication",
@@ -632,14 +632,6 @@
     {
       "url": "https://sendbird.com/docs/chat/sdk/v4/android/getting-started/migration-guide",
       "title": "Migration guide",
-      "product": "chat",
-      "platform": "android",
-      "docsPlatform": "android",
-      "section": "getting-started"
-    },
-    {
-      "url": "https://sendbird.com/docs/chat/sdk/v4/android/getting-started/post-quantum-cryptography",
-      "title": "Post-quantum cryptography",
       "product": "chat",
       "platform": "android",
       "docsPlatform": "android",

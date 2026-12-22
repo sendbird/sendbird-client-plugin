@@ -286,10 +286,10 @@ async function main() {
 
     const observer = await connectAs(`rt-observer-${tag}`).catch((e) => { fail('connect', e.message); return null; });
     if (!observer) return rc;
-    const pres = await presence(observer, userA, 'online', 60).catch((e) => ({ ok: false, error: `could not read ${userA}'s status (${e.code || 'no code'}: ${e.message})` }));
+    const pres = await presence(observer, userA, 'online', 60);
     await observer.disconnect().catch(() => {});
-    if (pres.ok) step('connect', true, `server reports ${userA} online${pres.note || ''}`, await shot(a, 'a-connected'));
-    else { fail('connect', pres.error || `server reports ${userA} ${pres.status} after 60s${pres.note || ''}`, await shot(a, 'a-not-connected')); return rc; }
+    if (pres.ok) step('connect', true, `server reports ${userA} online`, await shot(a, 'a-connected'));
+    else { fail('connect', `server reports ${userA} ${pres.status} after 60s`, await shot(a, 'a-not-connected')); return rc; }
 
     if (!chatUI || rc) {
       if (!chatUI) { step('channel', null, 'no chat screen'); step('message-a-receives', null, 'no chat screen'); step('message-a-sends', null, 'no chat screen'); }

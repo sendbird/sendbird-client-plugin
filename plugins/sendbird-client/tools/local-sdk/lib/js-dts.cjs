@@ -267,32 +267,6 @@ function inheritedFromHiddenBases(d, seen = new Set()) {
   return lines;
 }
 
-// A const whose declared type is written out as an object type — a component with slots
-// (`{ (props): ReactNode; Header: ...; Body: ... }`), a command table, or an intersection of
-// such literals — clips to one line long before its later members. List the members of each
-// written literal, one level deep, so `Layout.Slot` can be checked against the surface.
-// Only the type as written is read: a const typed through a named type such as
-// `ForwardRefExoticComponent<...>` gets no member lines, so library internals are not listed.
-function constTypeMembers(d, sf) {
-  const literals = [];
-  const walk = (t) => {
-    if (!t) return;
-    if (ts.isParenthesizedTypeNode(t)) walk(t.type);
-    else if (ts.isIntersectionTypeNode(t)) t.types.forEach(walk);
-    else if (ts.isTypeLiteralNode(t)) literals.push(t);
-  };
-  walk(d.type);
-  const seen = new Set(); const lines = [];
-  for (const lit of literals) {
-    for (const m of lit.members) {
-      if (!isPublicMember(m)) continue;
-      const l = clip(oneLine(m.getText(sf))) + depMark(m);
-      if (!seen.has(l)) { seen.add(l); lines.push(l); }
-    }
-  }
-  return lines;
-}
-
 function record(sym, importPath, displayName) {
   const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
   const decls = target.getDeclarations() || [];
@@ -341,8 +315,6 @@ function record(sym, importPath, displayName) {
     kind = 'type'; lines.push(clip(oneLine(d.getText(sf)), 600));
   } else if (ts.isVariableDeclaration(d)) {
     kind = 'const'; lines.push(clip(oneLine(d.getText(sf)), 400));
-    const members = constTypeMembers(d, sf);
-    if (members.length) { lines.push('_members:_'); lines.push(...members); }
   } else if (ts.isModuleDeclaration(d)) {
     kind = 'namespace';
   } else {
