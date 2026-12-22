@@ -7,9 +7,9 @@ import com.sendbird.android.exception.SendbirdException
 
 /**
  * BP13: the error code and the next step, chosen from the verified error table.
- * tokenSent: whether connect sent a session token. Without one, 400302 means the application does not
- * allow connecting with a user ID alone, or this user has been issued a token; signing in again sends
- * no token either, so the text points at the token hook instead.
+ * tokenSent: whether connect sent a session token. Without one, 400301 (a user the application has never
+ * seen) and 400302 mean the application does not allow connecting with a user ID alone, or this user has
+ * been issued a token; signing in again sends no token either, so the text points at the token hook instead.
  */
 class SendbirdErrorView(e: SendbirdException, tokenSent: Boolean = true) {
     val code: Int = e.code
@@ -23,7 +23,7 @@ class SendbirdErrorView(e: SendbirdException, tokenSent: Boolean = true) {
     )
 
     val text: String = when {
-        code == SendbirdError.ERR_INVALID_TOKEN && !tokenSent ->
+        !tokenSent && (code == SendbirdError.ERR_USER_NOT_EXIST || code == SendbirdError.ERR_INVALID_TOKEN) ->
             "Sign-in needs a session token ($code). Return one from TokenProvider.fetchSessionToken."
         signInAgain -> "Sign in again ($code)."
         code == SendbirdError.ERR_CONNECTION_REQUIRED -> "Not connected yet ($code). Try again once the status shows Connected."
