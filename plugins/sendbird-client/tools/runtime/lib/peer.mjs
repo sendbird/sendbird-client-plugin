@@ -21,6 +21,11 @@
 //   node peer.mjs sender-only <senderId> <channelUrl> <text> [timeoutSec]  the sender's own view has the text
 //                                                                  (B missed it: the application hides it)
 // The App ID comes from RT_APP_ID only. Prints one JSON line; exit 0 = done, 1 = failed.
+// Test users (run.sh --test-users): RT_TOKEN_A and RT_TOKEN_B hold the tokens of RT_USER_A and RT_USER_B,
+// and each connects with its own token; no other user is used then. RT_API_HOST and RT_WS_HOST point the
+// SDK at another Sendbird server (Sendbird's own staging checks); a customer's run leaves them unset.
+// (source: knowledge/curated/js/products/chat.md) connect(userId, authToken), GroupChannelModule; the
+// customApiHost and customWebSocketHost init params are in @sendbird/chat@4.22.13 lib/__definition.d.ts.
 import '@sendbird/chat/node';
 import SendbirdChat from '@sendbird/chat';
 import { GroupChannelModule } from '@sendbird/chat/groupChannel';
@@ -51,14 +56,26 @@ const TOKEN_NOTES = { 400301: NO_TOKEN, 400302: `${NO_TOKEN}, or this user has b
 // A connect that fails on the network (a code in the 800000s, or none) is tried up to three times, two
 // seconds apart: in a 2026-11 audit one 800120 ended the whole check, and the same command passed when run
 // again. A refusal from the server (an application that requires an access token) is not retried.
+export function tokenFor(userId, env = process.env) {
+  if (userId && userId === env.RT_USER_A && env.RT_TOKEN_A) return env.RT_TOKEN_A;
+  if (userId && userId === env.RT_USER_B && env.RT_TOKEN_B) return env.RT_TOKEN_B;
+  return undefined;
+}
+
+// (source: knowledge/curated/js/products/chat.md)
 export async function connectAs(userId) {
   const appId = process.env.RT_APP_ID;
   if (!appId) throw new Error('RT_APP_ID is not set');
+  const token = tokenFor(userId);
+  const hosts = {
+    ...(process.env.RT_API_HOST ? { customApiHost: process.env.RT_API_HOST } : {}),
+    ...(process.env.RT_WS_HOST ? { customWebSocketHost: process.env.RT_WS_HOST } : {}),
+  };
   let last;
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const chat = SendbirdChat.init({ appId, modules: [new GroupChannelModule()], localCacheEnabled: false, newInstance: true });
+    const chat = SendbirdChat.init({ appId, modules: [new GroupChannelModule()], localCacheEnabled: false, newInstance: true, ...hosts });
     try {
-      await chat.connect(userId);
+      await chat.connect(userId, token);
       return chat;
     } catch (e) {
       last = e;
@@ -69,8 +86,8 @@ export async function connectAs(userId) {
   }
   // The code tells the caller why, for example an application that requires an access token.
   const code = last && last.code ? Number(last.code) : 0;
-  const note = !code || (code >= 800000 && code < 900000) ? await appHostNote(appId) : TOKEN_NOTES[code] || '';
-  throw new Error(`connect as ${userId} with a user ID only failed (code ${last && last.code ? last.code : 'none'}: ${last && last.message ? last.message : last})${note}`);
+  const note = token ? '' : !code || (code >= 800000 && code < 900000) ? await appHostNote(appId) : TOKEN_NOTES[code] || '';
+  throw new Error(`connect as ${userId} ${token ? 'with its test-user token' : 'with a user ID only'} failed (code ${last && last.code ? last.code : 'none'}: ${last && last.message ? last.message : last})${note}`);
 }
 
 // appHostNote <appId> [lookup] : why a network-coded connect failure (800120) happened, when DNS can tell.
@@ -233,8 +250,11 @@ async function main(argv) {
   try {
     switch (cmd) {
       case 'presence': {
-        // Watch as a throwaway observer so the watched user's own presence is not touched.
-        chat = await connectAs(`rt-observer-${Math.random().toString(36).slice(2, 8)}`);
+        // Watch as a throwaway observer so the watched user's own presence is not touched. With test
+        // users there is no throwaway user that can sign in: user B watches (B is never the watched one).
+        const observer = process.env.RT_TOKEN_B && process.env.RT_USER_B && process.env.RT_USER_B !== a[0]
+          ? process.env.RT_USER_B : `rt-observer-${Math.random().toString(36).slice(2, 8)}`;
+        chat = await connectAs(observer);
         const r = await presence(chat, a[0], a[1], Number(a[2] || 90));
         out({ cmd, ...r, ms: Date.now() - t0 });
         return r.ok ? 0 : 1;

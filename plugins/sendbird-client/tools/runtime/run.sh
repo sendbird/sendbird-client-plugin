@@ -8,7 +8,7 @@
 # Usage: run.sh <project-dir> --host <react|react-native|ios-uikit|ios-swiftui|android-view|android-compose>
 #               [--platform ios|android] [--check] [--out DIR] [--app-id-env NAME] [--expect-text TEXT]...
 #               [--expect-element ID]... [--b-custom-type TYPE] [--direct-chat USER] [--chat-screens] [--rich] [--keep]
-#               [--start-path PATH] [--go-ahead]
+#               [--start-path PATH] [--test-users DIR] [--go-ahead]
 #   --go-ahead        the customer agreed to this run: copying the project, installing, building, and
 #                     launching the app, with test users in their application. The run-check skill
 #                     passes it only after the customer said yes (or the request itself allowed the
@@ -52,13 +52,22 @@
 #                     the first screen after sign-in. The page is not reloaded: the path is pushed to the
 #                     browser history, as the app's router does, so the signed-in state stays
 #   --keep            keep the working copy (it holds the App ID; delete it yourself)
+#   --test-users      sign in with test users that have tokens, for a Sendbird app that requires a token (the
+#                     default for a new app): DIR holds one <user>.json per user, as the setup skill writes
+#                     them with the Sendbird CLI (`chat user create --issue-access-token true --secret-output`;
+#                     fields user_id and access_token). The first two files by name are users A and B (with
+#                     --direct-chat, B is that user and needs a file too). A's token is typed into the app's
+#                     token field (the stable identifier sb_login_token) after the user ID; B connects with
+#                     its own. Default: the project's .sendbird-client/sample-users when it holds two or more
+#                     such files. The tokens are never printed: logs and results show <token> (lib/redact.py),
+#                     and the working copy leaves the folder out
 #
 # Each install (the harness tools, the project's npm install) prints a line every minute while it runs and
 # stops after RT_INSTALL_TIMEOUT seconds (default 900) with a fail result that says so. A 2026-11 audit saw
 # the tools install wait twelve minutes with no output behind a proxy setting.
 #
-# The application must allow connecting with a user ID only: users A and B are new test users with
-# generated IDs (rt-<host>-a-xxxxxx) and no access token. Without an App ID, or inside the Codex sandbox
+# Without --test-users (and no test users in the project) the application must allow connecting with a user ID
+# only: users A and B are new test users with generated IDs (rt-<host>-a-xxxxxx) and no access token. Without an App ID, or inside the Codex sandbox
 # (CODEX_SANDBOX=seatbelt), the run is skipped: prints "SKIP: ..." and exits 2. Exit codes: 0 pass, 1 fail, 2 skip, 64 bad arguments.
 # The project directory is never modified: the harness works on a copy, gives it the App ID the
 # way the project reads it (lib/appid.py), and adds only harness files to the copy.
@@ -79,7 +88,7 @@ first_run_notice="$(cd "$(dirname "$0")" && pwd)/../../hooks/first-run-notice.sh
 HERE="$(cd "$(dirname "$0")" && pwd)"
 usage() { echo "usage: run.sh <project-dir> --host <react|react-native|ios-uikit|ios-swiftui|android-view|android-compose> [--platform ios|android] [--check] [--out DIR] [--app-id-env NAME] [--expect-text TEXT]... [--expect-element ID]... [--b-custom-type TYPE] [--direct-chat USER] [--chat-screens] [--rich] [--keep] [--go-ahead]" >&2; exit 64; }
 
-start_path=""; project=""; host=""; platform=""; out=""; keep=0; check=0; app_id_env=""; expect_text=""; expect_element=""; b_custom_type=""; direct_user=""; chat_screens=0; rich=0; go_ahead=0
+test_users=""; start_path=""; project=""; host=""; platform=""; out=""; keep=0; check=0; app_id_env=""; expect_text=""; expect_element=""; b_custom_type=""; direct_user=""; chat_screens=0; rich=0; go_ahead=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --host) [ $# -ge 2 ] || usage; host="$2"; shift 2 ;;
@@ -94,6 +103,7 @@ while [ $# -gt 0 ]; do
     --start-path) [ $# -ge 2 ] || usage; start_path="$2"; shift 2
       case "$start_path" in /*) ;; *) echo "--start-path takes a path that starts with /: $start_path" >&2; exit 64 ;; esac ;;
     --rich) rich=1; shift ;;
+    --test-users) [ $# -ge 2 ] || usage; test_users="$2"; shift 2 ;;
     --check) check=1; shift ;;
     --keep) keep=1; shift ;;
     --go-ahead) go_ahead=1; shift ;;
@@ -126,6 +136,44 @@ fi
 # user B signs in as this ID, and the drivers pass it on (a JavaScript string, an adb argument)
 [[ -z "$direct_user" || "$direct_user" =~ ^[A-Za-z0-9_.@-]+$ ]] || { echo "bad --direct-chat user ID: $direct_user (letters, digits, and _ . @ - only)" >&2; exit 64; }
 project="$(cd "$project" && pwd)"
+
+# --- test users with tokens (--test-users, or the project's own) ---------------------------------
+# test_user_ids <dir>: the user IDs of the files that hold a user_id and an access_token, by file name
+test_user_ids() {
+  local f
+  for f in "$1"/*.json; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    jq -e '(.user_id | type == "string" and length > 0) and (.access_token | type == "string" and length > 0)' "$f" >/dev/null 2>&1 \
+      && jq -r '.user_id' "$f"
+  done
+}
+token_of() { # token_of <dir> <user>: the access token of that user's file (never printed by the harness)
+  local f
+  for f in "$1"/*.json; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    [ "$(jq -r '.user_id // empty' "$f" 2>/dev/null)" = "$2" ] && { jq -r '.access_token' "$f"; return 0; }
+  done
+  return 1
+}
+test_users_from=""
+if [ -n "$test_users" ]; then
+  [ -d "$test_users" ] || { echo "--test-users: not a directory: $test_users" >&2; exit 64; }
+  test_users="$(cd "$test_users" && pwd)"; test_users_from="--test-users"
+  [ "$test_users" = "$(cd "$project" && pwd)" ] && { echo "--test-users: give the folder that holds the test-user files, not the project folder" >&2; exit 64; }
+elif [ -d "$project/.sendbird-client/sample-users" ] && [ "$(test_user_ids "$project/.sendbird-client/sample-users" | wc -l)" -ge 2 ]; then
+  test_users="$project/.sendbird-client/sample-users"; test_users_from="the project's .sendbird-client/sample-users"
+fi
+test_ids=(); test_users_missing=""
+if [ -n "$test_users" ]; then
+  while IFS= read -r u; do [ -n "$u" ] && test_ids+=("$u"); done < <(test_user_ids "$test_users")
+  if [ -n "$direct_user" ]; then
+    printf '%s\n' "${test_ids[@]+"${test_ids[@]}"}" | grep -qxF "$direct_user" \
+      || test_users_missing="--direct-chat $direct_user has no file with a token in $test_users"
+    others=(); for u in "${test_ids[@]+"${test_ids[@]}"}"; do [ "$u" = "$direct_user" ] || others+=("$u"); done
+    test_ids=("${others[@]+"${others[@]}"}" "$direct_user")
+  fi
+  [ "${#test_ids[@]}" -ge 2 ] || test_users_missing="${test_users_missing:-$test_users holds ${#test_ids[@]} test user file(s) with a user_id and an access_token; two are needed (users A and B)}"
+fi
 TOOLS_DIR="${RUNTIME_TOOLS_DIR:-${TMPDIR:-/tmp}/sendbird-runtime-tools}"
 # Codex runs shell commands in its macOS seatbelt sandbox (workspace-write) with CODEX_SANDBOX=seatbelt.
 # There the browser, simulator, and emulator cannot start: in a 2026-10 TC round Chromium died with
@@ -176,6 +224,16 @@ message_steps_note() {
 preflight() {
   local missing=() notes=() signin="" chat_ui=0 how f
   [ -n "$RT_APP_ID" ] || missing+=("$app_id_missing")
+  [ -z "$test_users_missing" ] || missing+=("$test_users_missing")
+  if [ -n "$test_users" ] && [ -z "$test_users_missing" ]; then
+    notes+=("signs in with test users from $test_users_from: A=${test_ids[0]} B=${test_ids[$((${#test_ids[@]} - 1))]}, each with its own token (never printed); A's token is typed into the app's token field (sb_login_token)")
+    case "$host" in
+      react) grep -rqsF 'sb_login_token' "$project/src" "$project/index.html" || missing+=("the app's sign-in form has no token field (the stable identifier sb_login_token) for A's token") ;;
+      react-native) grep -rqsF --exclude-dir=node_modules --exclude-dir=ios --exclude-dir=android 'sb_login_token' "$project" || missing+=("the app's sign-in form has no token field (the stable identifier sb_login_token) for A's token") ;;
+      ios-*) grep -rqsF 'sb_login_token' "$project/Sources" || missing+=("the app's sign-in form has no token field (the stable identifier sb_login_token) for A's token") ;;
+      android-*) grep -rqsF 'sb_login_token' "$project/app/src/main" || missing+=("the app's sign-in form has no token field (the stable identifier sb_login_token) for A's token") ;;
+    esac
+  fi
   for t in node npm jq python3; do command -v "$t" >/dev/null || missing+=("$t not found"); done
   how="$(python3 -I "$HERE/lib/appid.py" detect "$project" 2>/dev/null | jq -r '.how | join(", ")' 2>/dev/null)"
   [ -n "$how" ] || missing+=("the project reads no App ID the harness can find (no env var, build setting, Gradle property, or config value)")
@@ -245,10 +303,11 @@ preflight() {
   local msg_note; msg_note="$(message_steps_note "$chat_ui" "$([ "$chat_ui" = 1 ] || chat_sdk_send "$project")")"
   [ -z "$msg_note" ] || notes+=("$msg_note")
   jq -n --arg host "$host" --arg platform "$platform" --arg from "$([ -n "$RT_APP_ID" ] && echo "$app_id_from")" --arg how "$how" --arg signin "$signin" \
-    --argjson chat "$chat_ui" --arg msgnote "$msg_note" --arg direct "$direct_user" '
+    --argjson chat "$chat_ui" --arg msgnote "$msg_note" --arg direct "$direct_user" --arg tu "$([ -n "$test_users" ] && [ -z "$test_users_missing" ] && printf '%s,%s' "${test_ids[0]}" "${test_ids[$((${#test_ids[@]} - 1))]}")" --arg tufrom "$test_users_from" '
     ($ARGS.positional | map(select(startswith("M:")) | ltrimstr("M:"))) as $missing |
     {ready: ($missing | length == 0), host: $host} + (if $platform == "" then {} else {platform: $platform} end) + {
      appId: (if $from == "" then null else {from: $from} end), appIdHow: $how, signIn: $signin,
+     testUsers: (if $tu == "" then null else {from: $tufrom, a: ($tu | split(",")[0]), b: ($tu | split(",")[1])} end),
      checks: (if $direct != "" then ["connect", "channel", "message-a-sends", "message-a-live"]
               elif $chat == 1 then ["connect", "channel", "message-a-receives", "message-a-sends"] else ["connect"] end),
      directChat: (if $direct == "" then null else $direct end),
@@ -261,6 +320,7 @@ preflight() {
 if [ "$check" -eq 1 ]; then
   if preflight; then exit 0; else exit 2; fi
 fi
+[ -z "$test_users_missing" ] || { echo "not run: $test_users_missing" >&2; exit 64; }
 # The customer's go-ahead, checked before anything is copied, installed, or built (no results folder
 # either). Without an App ID the run is only skipped below, so that path needs none.
 if [ -n "$RT_APP_ID" ] && [ "$go_ahead" != 1 ]; then
@@ -353,6 +413,8 @@ cleanup() { if [ "$keep" -eq 1 ]; then echo "kept working copy: $work (contains 
 trap cleanup EXIT
 cp -R "$project/." "$work/"
 rm -rf "$work/node_modules" "$work/build" "$work/app/build" "$work/.gradle" "$work"/*.xcodeproj "$work/.sendbird-client"
+# test-user files hold tokens: a --test-users folder inside the project never goes into the build input or a kept copy
+case "$test_users" in "$(cd "$project" && pwd)"/*) rm -rf "$work/${test_users#"$(cd "$project" && pwd)"/}" ;; esac
 # React Native: what pod install and the native builds leave behind
 rm -rf "$work/ios/Pods" "$work/ios/build" "$work/android/build" "$work/android/app/build" "$work/android/.gradle"
 
@@ -380,6 +442,12 @@ msg_state="$(message_steps_note "$chat_ui" "$([ "$chat_ui" = 1 ] || chat_sdk_sen
 
 rand() { LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom | head -c 6; }
 RT_USER_A="rt-${host}-a-$(rand)"; RT_USER_B="${direct_user:-rt-${host}-b-$(rand)}"; RT_DIRECT="$([ -n "$direct_user" ] && echo 1 || echo 0)"
+RT_TOKEN_A=""; RT_TOKEN_B=""
+if [ -n "$test_users" ]; then
+  RT_USER_A="${test_ids[0]}"; RT_USER_B="${test_ids[$((${#test_ids[@]} - 1))]}"
+  RT_TOKEN_A="$(token_of "$test_users" "$RT_USER_A")"; RT_TOKEN_B="$(token_of "$test_users" "$RT_USER_B")"
+fi
+export RT_TOKEN_A RT_TOKEN_B
 export RT_DIRECT RT_RICH="$rich" RT_CHAT_SCREENS="$chat_screens" RT_START_PATH="$start_path"
 export RT_USER_A RT_USER_B RT_WORK="$work" RT_OUT="$out" RT_CHAT_UI="$chat_ui" RT_EXPECT_TEXT="$expect_text" RT_EXPECT_SELECTOR="$expect_element" RT_B_CUSTOM_TYPE="$b_custom_type"
 export RT_ENV_NAMES="$env_names" RT_BUILD_SETTINGS="$build_settings" RT_GRADLE_PROPS="$gradle_props" RT_TOOLS="$TOOLS" RT_HERE="$HERE" RT_PLATFORM="$platform"

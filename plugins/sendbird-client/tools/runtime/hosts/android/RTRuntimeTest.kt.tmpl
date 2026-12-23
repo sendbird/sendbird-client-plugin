@@ -125,6 +125,21 @@ class RTRuntimeTest {
             var fieldPick: RTSigninPick? = null
             if (waitUntil(30000) { screen = signinScreen(); fieldPick = rtPickSigninField(screen.first); fieldPick != null }) {
                 screen.second[fieldPick!!.index].text = userA
+                // A test user's token (run.sh --test-users) goes into the form's token field: the stable
+                // identifier sb_login_token (a resource id, or a Compose test tag used as one), else the
+                // field whose hint names a token (a React Native TextInput). It is a password field in the
+                // starters, so screenshots show dots; no log has it.
+                val token = arg("rtTokenA")
+                if (token.isNotEmpty()) {
+                    val tokenField = device.wait(Until.findObject(By.res(Pattern.compile(".*sb_login_token"))), 5000)
+                        ?: device.findObjects(By.clazz("android.widget.EditText")).firstOrNull { Regex("(?i)\\btoken\\b").containsMatchIn((it.text ?: "") + " " + (it.contentDescription ?: "")) }
+                    if (tokenField == null) {
+                        dump("sign-in")
+                        record("sign-in", false, "the Sendbird app needs a token, and the sign-in form has no token field (the stable identifier sb_login_token) for the test user's token", shot("no-token-field"))
+                        return
+                    }
+                    tokenField.text = token
+                }
                 // the button is read after typing: a form may enable it only once the field has text
                 var buttonPick: RTSigninPick? = null
                 val ready = waitUntil(10000) {

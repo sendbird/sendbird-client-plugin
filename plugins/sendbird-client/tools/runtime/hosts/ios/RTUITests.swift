@@ -42,6 +42,7 @@ final class RTUITests: XCTestCase {
     private func waitUntil(_ timeout: TimeInterval, _ cond: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
+            if watchSavePassword { dismissSavePasswordNow() }
             if cond() { return true }
             if aborted { return false }
             Thread.sleep(forTimeInterval: 1)
@@ -75,6 +76,10 @@ final class RTUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         record("launch", launched, launched ? "app is in the foreground" : "app did not reach the foreground", shot: shot("launched"))
         if viaForm { signInThroughForm(env["RT_USER_A"] ?? "") }
+        // After a sign-in form with a secure field (a test user's token), iOS may offer to save it as a
+        // password; that sheet covers the screen and the next taps miss (2026-12-23: the channel never
+        // opened). The token is not a password to keep, so the harness answers "Not Now".
+        if viaForm, !(env["RT_TOKEN_A"] ?? "").isEmpty { declineSavePassword(); watchSavePassword = true }
         // React Native: the harness entry in the app's JavaScript made the call (hosts/react-native.sh)
         if !viaForm, let hook = env["RT_SIGNIN_HOOK"], !hook.isEmpty { record("sign-in", true, hook) }
 
@@ -255,6 +260,20 @@ final class RTUITests: XCTestCase {
             app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.count))
         }
         app.typeText(user)
+        // A test user's token (run.sh --test-users) goes into the form's token field: the stable identifier
+        // sb_login_token (a secure field in the starters, so screenshots show dots and no log has it).
+        let token = env["RT_TOKEN_A"] ?? ""
+        if !token.isEmpty {
+            let tokenField = app.descendants(matching: .any).matching(identifier: "sb_login_token").firstMatch
+            guard tokenField.waitForExistence(timeout: 5) else {
+                dump("sign-in")
+                record("sign-in", false, "the Sendbird app needs a token, and the sign-in form has no token field (the stable identifier sb_login_token) for the test user's token", shot: shot("no-token-field"))
+                return
+            }
+            tokenField.tap()
+            Thread.sleep(forTimeInterval: 0.5)
+            app.typeText(token)
+        }
         // the button is read after typing: a form may enable it only once the field has text
         var buttonPick: RTSigninPick?
         let ready = waitUntil(10, {
@@ -299,6 +318,45 @@ final class RTUITests: XCTestCase {
         tap(nodes[pick.index])
         Thread.sleep(forTimeInterval: 3)
         record("sign-in", true, "A=\(user) typed into the app's own form (\(fieldPick.rule)) and tapped \"\(label)\" (\(pick.rule))", shot: shot("signed-in"))
+    }
+
+    /// Set once a token was typed: the save-password sheet can also come late (2026-12-23, React Native:
+    /// over the home screen after the channel list was opened), so every wait checks for it.
+    private var watchSavePassword = false
+
+    /// Taps "Not Now" on the save-password sheet when it is on screen now; never waits.
+    private func dismissSavePasswordNow() {
+        let owners = [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")]
+        for owner in owners {
+            for label in ["Not Now", "지금 안 함", "Not now"] where owner.buttons[label].exists && owner.buttons[label].isHittable {
+                owner.buttons[label].tap()
+                Thread.sleep(forTimeInterval: 1)
+                return
+            }
+        }
+    }
+
+    /// Taps "Not Now" on the system's offer to save a password, when it appears within a few seconds.
+    /// It is drawn by the app's process or by SpringBoard, in the simulator's language.
+    private func declineSavePassword() {
+        let labels = ["Not Now", "지금 안 함", "Not now"]
+        let owners = [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")]
+        // The sheet slides in; a tap while it moves can miss (2026-12-23: tapped, the sheet stayed). Keep
+        // tapping until it is gone, and stop early when it never came.
+        var tapped = false
+        let end = Date().addingTimeInterval(12)
+        while Date() < end {
+            var seen = false
+            for owner in owners {
+                for label in labels where owner.buttons[label].exists {
+                    seen = true
+                    if owner.buttons[label].isHittable { owner.buttons[label].tap(); tapped = true }
+                }
+            }
+            if !seen && tapped { return }
+            if !seen && Date() > end.addingTimeInterval(-6) { return }
+            Thread.sleep(forTimeInterval: 1)
+        }
     }
 
     /// Whether a keyboard is still on screen near the node: the iOS 27 keyboard draws its top bar about

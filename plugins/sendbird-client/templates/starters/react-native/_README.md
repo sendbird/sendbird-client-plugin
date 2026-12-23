@@ -4,6 +4,7 @@
 A blank React Native 0.87.1 app (TypeScript) with its `ios/` and `android/` native projects, so a
 new app made from it runs on the iOS Simulator and the Android Emulator. It has no Sendbird code:
 the setup skill adds the SDK and connects in `src/auth/login.ts` (`onLoginSucceeded`, `onLogout`).
+`onLoginSucceeded(userId, token?)` takes a test user's token when one is given; in production the token comes from your server.
 
 ## Where the native projects come from
 
