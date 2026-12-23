@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +31,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -38,6 +41,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.starterbp.compose.auth.LoginService
 import com.example.starterbp.compose.sendbird.Connection
+import com.example.starterbp.compose.sendbird.SampleChannelCreationScreen
 import com.example.starterbp.compose.sendbird.SendbirdSession
 import com.example.starterbp.compose.sendbird.SessionState
 import com.sendbird.uikit.compose.navigation.SendbirdNavigation
@@ -80,12 +84,20 @@ fun StarterApp() {
     }
 }
 
+// Sign-in screen for trying the app with test users: a user ID and that user's token (the plugin or
+// the Sendbird CLI makes both). Replace it with your own sign-in before production and call
+// LoginService().onLoginSucceeded(userId) once it succeeds; the token then comes from your server
+// (sendbird/TokenProvider.kt), and the app never holds the API token. The typed token is kept in
+// memory only (remember, not rememberSaveable), never stored or logged. With no token from either
+// place, the app connects with the user ID alone, which works only on an application that allows it;
+// never allow that in production, where anyone with the App ID could sign in as any user.
 @Composable
 private fun LoginScreen(notice: String?) {
     var userId by rememberSaveable { mutableStateOf("") }
+    var token by remember { mutableStateOf("") }
     val canSignIn = SendbirdSession.appIdConfigured && userId.isNotBlank()
     // Your own sign-in goes here; on success:
-    val signIn = { if (canSignIn) LoginService().onLoginSucceeded(userId.trim()) }
+    val signIn = { if (canSignIn) LoginService().onLoginSucceeded(userId.trim(), token) }
     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Sign in", style = MaterialTheme.typography.headlineSmall)
         if (!SendbirdSession.appIdConfigured) {
@@ -105,6 +117,20 @@ private fun LoginScreen(notice: String?) {
             keyboardActions = KeyboardActions(onGo = { signIn() }),
             modifier = Modifier.fillMaxWidth().testTag("sb_login_user_id"),
         )
+        OutlinedTextField(
+            value = token,
+            onValueChange = { token = it },
+            label = { Text("Token (test users only)") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Go,
+            ),
+            keyboardActions = KeyboardActions(onGo = { signIn() }),
+            modifier = Modifier.fillMaxWidth().testTag("sb_login_token"),
+        )
         Button(onClick = signIn, enabled = canSignIn, modifier = Modifier.fillMaxWidth().testTag("sb_login_button")) {
             Text("Sign in")
         }
@@ -117,8 +143,12 @@ private fun SignedInNavHost(userId: String, status: String, ready: Boolean) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = "home") {
         composable("home") { HomeScreen(userId, status, ready, navController) }
-        // The UIKit screens: channel list -> conversation -> settings, members, invite.
-        sendbirdGroupChannelNavGraph(navController)
+        // The UIKit screens: channel list -> conversation -> settings, members, invite. The new-channel
+        // screen offers the sample's test users (sendbird/SampleUsers.kt).
+        sendbirdGroupChannelNavGraph(
+            navController,
+            channelCreationScreen = { SampleChannelCreationScreen(navController, userId) },
+        )
     }
 }
 

@@ -45,6 +45,7 @@ object SendbirdSession {
     private var initialized = false
     private var signingOut = false
     private var pendingUserId: String? = null
+    private var pendingToken: String? = null // a typed test-user token, in memory only
     // Not named `accessToken`: inside the adapter below, that name would resolve to the adapter's
     // own getAccessToken() and recurse.
     private var sessionToken: String? = null
@@ -64,6 +65,7 @@ object SendbirdSession {
     fun init(app: Application) {
         if (!appIdConfigured) return
         SendbirdUIKit.setDefaultThemeMode(SendbirdUIKit.ThemeMode.Light)
+        SampleUsers.install() // the new-channel screen offers the sample's test users
         // BP05: UIKit reads the App ID, the token, and the current user from this adapter when it
         // connects. BP11: UIKit always initializes the Chat SDK with local caching on.
         SendbirdUIKit.init(object : SendbirdUIKitAdapter {
@@ -79,6 +81,7 @@ object SendbirdSession {
                 override fun onInitFailed(e: SendbirdException) {
                     main.post {
                         pendingUserId = null
+                        pendingToken = null
                         _state.value = SessionState.SignedOut("Initialization failed (${e.code}).")
                     }
                 }
@@ -94,36 +97,48 @@ object SendbirdSession {
         // BP04: the session handler is set once, before any connect.
         SendbirdChat.setSessionHandler(sessionHandler)
         pendingUserId?.let { next ->
+            val token = pendingToken
             pendingUserId = null
+            pendingToken = null
             _state.value = SessionState.SignedOut()
-            signIn(next)
+            signIn(next, token)
         }
     }
 
-    /** BP03: connect only after the app's own sign-in succeeded, with that user's ID. */
-    fun signIn(rawUserId: String) {
+    /**
+     * BP03: connect only after the app's own sign-in succeeded, with that user's ID.
+     * typedToken: the token typed on the sample sign-in screen, for a test user; it is kept in memory
+     * only. Without one, the token comes from your server (TokenProvider), as it does in production.
+     */
+    fun signIn(rawUserId: String, typedToken: String? = null) {
         val userId = rawUserId.trim()
+        val typed = typedToken?.trim()?.takeIf { it.isNotEmpty() }
         if (userId.isEmpty() || userId == this.userId) return
         if (!initialized) {
             pendingUserId = userId // signs in as soon as initialization completes
+            pendingToken = typed
             _state.value = SessionState.Connecting(userId)
             return
         }
         if (signingOut || this.userId != null) {
             pendingUserId = userId // signs in after the current user is signed out
+            pendingToken = typed
             signOut()
             return
         }
         _state.value = SessionState.Connecting(userId)
         // BP07 / BP08: the connection handler is added before connect and removed on sign-out.
         SendbirdChat.addConnectionHandler(CONNECTION_HANDLER_ID, connectionHandler)
-        TokenProvider.fetchSessionToken(userId) { token ->
-            main.post {
-                if (_state.value != SessionState.Connecting(userId)) return@post
-                sessionToken = token
-                // BP05: connect through UIKit so it knows the current user.
-                SendbirdUIKit.connect { user, e -> main.post { didConnect(userId, user, e) } }
-            }
+        // A typed token wins; otherwise ask your server.
+        if (typed != null) connect(userId, typed) else TokenProvider.fetchSessionToken(userId) { connect(userId, it) }
+    }
+
+    private fun connect(userId: String, token: String?) {
+        main.post {
+            if (_state.value != SessionState.Connecting(userId)) return@post
+            sessionToken = token
+            // BP05: connect through UIKit so it knows the current user.
+            SendbirdUIKit.connect { user, e -> main.post { didConnect(userId, user, e) } }
         }
     }
 
@@ -152,6 +167,7 @@ object SendbirdSession {
         if (userId == null || signingOut) return
         if (!initialized) {
             pendingUserId = null
+            pendingToken = null
             _state.value = SessionState.SignedOut(notice)
             return
         }
@@ -167,8 +183,10 @@ object SendbirdSession {
         sessionToken = null
         _state.value = SessionState.SignedOut(notice)
         pendingUserId?.let { next ->
+            val token = pendingToken
             pendingUserId = null
-            signIn(next)
+            pendingToken = null
+            signIn(next, token)
         }
     }
 

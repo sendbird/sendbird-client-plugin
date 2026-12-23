@@ -37,6 +37,18 @@
             android:inputType="text"
             android:imeOptions="actionGo" />
 
+        <!-- A test user's token, for trying the app with test users (see MainActivity.signIn).
+             saveEnabled="false" keeps it out of the saved instance state: it stays in memory only. -->
+        <EditText
+            android:id="@+id/sb_login_token"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Token (test users only)"
+            android:importantForAutofill="no"
+            android:inputType="textPassword"
+            android:imeOptions="actionGo"
+            android:saveEnabled="false" />
+
         <Button
             android:id="@+id/sb_login_button"
             android:layout_width="match_parent"

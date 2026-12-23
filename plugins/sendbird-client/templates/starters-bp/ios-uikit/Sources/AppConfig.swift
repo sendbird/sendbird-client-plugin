@@ -10,4 +10,15 @@ enum AppConfig {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.hasPrefix("$(") ? "" : trimmed
     }()
+
+    /// The test users the new-channel screen offers (Info.plist `SendbirdSampleUserIds`, filled from
+    /// the `SENDBIRD_SAMPLE_USER_IDS` build setting in Config/Sendbird.xcconfig), comma-separated, for
+    /// example sample-alice,sample-bob. Empty when it was not set. See Sources/SampleUsers.swift.
+    static let sampleUserIds: [String] = {
+        let value = Bundle.main.object(forInfoDictionaryKey: "SendbirdSampleUserIds") as? String ?? ""
+        guard !value.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("$(") else { return [] }
+        return value.split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }()
 }

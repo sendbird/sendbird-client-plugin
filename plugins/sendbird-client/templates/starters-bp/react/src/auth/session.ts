@@ -43,13 +43,15 @@ export function setSignOutWork(work: SignOutWork): () => void {
 }
 
 // BP03: connect only after the app's own sign-in succeeded. Rendering the signed-in tree mounts
-// SendbirdProvider, which connects with this user ID (and token, when your server issues one).
-export async function signIn(userId: string): Promise<void> {
+// SendbirdProvider, which connects with this user ID and its token.
+// typedToken: the token typed on the sample sign-in screen, for a test user; it is kept in memory
+// only. Without one, the token comes from your server (fetchSessionToken), as it does in production.
+export async function signIn(userId: string, typedToken?: string): Promise<void> {
   const id = userId.trim();
   if (!id) throw new Error('Enter a user ID.');
   if (state.status === 'signed-in' && state.userId === id) return;
   if (state.status === 'signed-in') await signOut();
-  const accessToken = await fetchSessionToken(id);
+  const accessToken = typedToken?.trim() || (await fetchSessionToken(id));
   setState({ status: 'signed-in', userId: id, accessToken });
 }
 

@@ -8,8 +8,10 @@ import com.example.starterbp.view.sendbird.SendbirdSession
  * from the sign-in screen, a deep link, or a test reaches the same place. Call on the main thread.
  */
 class LoginService {
-    fun onLoginSucceeded(userId: String) {
-        SendbirdSession.signIn(userId)
+    // token: only the sample sign-in screen passes one (a test user's token). Your own sign-in calls
+    // onLoginSucceeded(userId), and the token then comes from your server (sendbird/TokenProvider.kt).
+    fun onLoginSucceeded(userId: String, token: String? = null) {
+        SendbirdSession.signIn(userId, token)
     }
 
     fun onLogout() {

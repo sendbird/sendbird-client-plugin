@@ -20,6 +20,15 @@ val sendbirdAppId: String = listOf(
     localProperties.getProperty("SENDBIRD_APP_ID"),
 ).firstOrNull { !it.isNullOrBlank() }?.trim() ?: ""
 
+// The test users the new-channel screen offers, comma-separated (for example sample-alice,sample-bob),
+// read the same way as the App ID and passed on as BuildConfig.SENDBIRD_SAMPLE_USER_IDS. User IDs are
+// not secrets. See sendbird/SampleUsers.kt.
+val sendbirdSampleUserIds: String = listOf(
+    project.findProperty("SENDBIRD_SAMPLE_USER_IDS") as String?,
+    System.getenv("SENDBIRD_SAMPLE_USER_IDS"),
+    localProperties.getProperty("SENDBIRD_SAMPLE_USER_IDS"),
+).firstOrNull { !it.isNullOrBlank() }?.trim() ?: ""
+
 android {
     namespace = "com.example.starterbp.view"
     compileSdk = 35
@@ -30,6 +39,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         buildConfigField("String", "SENDBIRD_APP_ID", "\"$sendbirdAppId\"")
+        buildConfigField("String", "SENDBIRD_SAMPLE_USER_IDS", "\"$sendbirdSampleUserIds\"")
     }
     buildFeatures {
         buildConfig = true

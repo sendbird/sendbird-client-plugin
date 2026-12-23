@@ -39,6 +39,9 @@ struct ChannelListScreen: View {
 
     var body: some View {
         GroupChannelListView()
+            // The new-channel screen offers the sample's test users (Sources/SampleUsers.swift), not
+            // the application's user list.
+            .createChannelView { _, type in SampleUsers.createChannelView(signedInUserId: userId, type: type) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("sb_channel_list")   // BP17
             .navigationBarHidden(true)   // BP14: the Sendbird view brings its own navigation bar

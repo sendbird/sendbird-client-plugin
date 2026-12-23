@@ -34,6 +34,7 @@ final class SendbirdSession: NSObject {
     private var initialized = false
     private var signingOut = false
     private var pendingUserId: String?
+    private var pendingToken: String?   // a typed test-user token waiting with pendingUserId, in memory only
     private var deviceToken: Data?
 
     var userId: String? {
@@ -66,30 +67,39 @@ final class SendbirdSession: NSObject {
     private func didInitialize(error: SBError?) {
         if let error {
             pendingUserId = nil
+            pendingToken = nil
             state = .signedOut(notice: "Initialization failed (\(error.code)).")
             return
         }
         initialized = true
         if let userId = pendingUserId {
+            let token = pendingToken
             pendingUserId = nil
+            pendingToken = nil
             state = .signedOut(notice: nil)
-            signIn(userId: userId)
+            signIn(userId: userId, typedToken: token)
         }
     }
 
     // MARK: - Sign-in
 
     /// BP03: connect only after the app's own sign-in succeeded, with that user's ID.
-    func signIn(userId rawUserId: String) {
+    /// typedToken: the token typed on the sample sign-in screen, for a test user; it is kept in memory
+    /// only. Without one, the token comes from TokenProvider (your server), as it does in production.
+    func signIn(userId rawUserId: String, typedToken: String? = nil) {
         let userId = rawUserId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = typedToken?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = (typed?.isEmpty ?? true) ? nil : typed
         guard !userId.isEmpty, self.userId != userId else { return }
         guard initialized else {
             pendingUserId = userId   // signs in as soon as initialization completes
+            pendingToken = token
             state = .connecting(userId: userId)
             return
         }
         if signingOut || self.userId != nil {
             pendingUserId = userId   // signs in after the current user is signed out
+            pendingToken = token
             signOut()
             return
         }
@@ -97,7 +107,7 @@ final class SendbirdSession: NSObject {
         // BP04 / BP07 / BP08: handlers are registered before connect and removed on sign-out.
         SendbirdChat.setSessionDelegate(self)
         SendbirdChat.addConnectionDelegate(self, identifier: Self.connectionDelegateId)
-        TokenProvider.fetchSessionToken(userId: userId) { token in
+        let connectWithToken: (String?) -> Void = { token in
             Task { @MainActor in
                 guard self.state == .connecting(userId: userId) else { return }
                 // BP05: UIKit needs the current user, and connects through SendbirdUI.
@@ -108,6 +118,8 @@ final class SendbirdSession: NSObject {
                 }
             }
         }
+        // The typed token wins; otherwise ask your server.
+        if let token { connectWithToken(token) } else { TokenProvider.fetchSessionToken(userId: userId, completion: connectWithToken) }
     }
 
     private func didConnect(userId: String, user: User?, error: SBError?) {
@@ -136,6 +148,7 @@ final class SendbirdSession: NSObject {
         guard userId != nil, !signingOut else { return }
         guard initialized else {
             pendingUserId = nil
+            pendingToken = nil
             state = .signedOut(notice: notice)
             return
         }
@@ -153,8 +166,10 @@ final class SendbirdSession: NSObject {
         SBUGlobals.accessToken = nil
         state = .signedOut(notice: notice)
         if let next = pendingUserId {
+            let token = pendingToken
             pendingUserId = nil
-            signIn(userId: next)
+            pendingToken = nil
+            signIn(userId: next, typedToken: token)
         }
     }
 
