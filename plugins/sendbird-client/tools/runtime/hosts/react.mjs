@@ -97,7 +97,7 @@ function preparePage() {
     'await new Promise((r) => setTimeout(r, 300));',
     "window.__rtFirstScreen = root && root.childElementCount ? 'drawn' : 'empty';",
     "const user = new URLSearchParams(location.search).get('rtUser');",
-    'window.__rtSignIn = user ? Promise.resolve(login.onLoginSucceeded(user)).then(() => "ok", (e) => "error: " + (e && e.message ? e.message : e)) : Promise.resolve("no user");',
+    'window.__rtSignIn = user ? Promise.resolve(login.onLoginSucceeded(user, window.__rtToken)).then(() => "ok", (e) => "error: " + (e && e.message ? e.message : e)) : Promise.resolve("no user");',
     '',
   ].join('\n'));
   fs.writeFileSync(path.join(work, 'index.html'),
@@ -135,7 +135,17 @@ function watchErrors(page, who, sink) {
   });
 }
 
+// a test user's token (run.sh --test-users): A's and B's each come from the environment, never the URL
+function tokenOf(user) {
+  if (user && user === process.env.RT_USER_A) return process.env.RT_TOKEN_A || '';
+  if (user && user === process.env.RT_USER_B) return process.env.RT_TOKEN_B || '';
+  return '';
+}
+
 async function signIn(page, user, pageMode) {
+  const token = tokenOf(user);
+  // the harness page passes it to onLoginSucceeded(userId, token); an app that takes only the user ID ignores it
+  if (token && pageMode === 'harness-page') await page.addInitScript((t) => { window.__rtToken = t; }, token);
   await page.goto(`${baseUrl}?rtUser=${encodeURIComponent(user)}`);
   if (pageMode === 'harness-page') {
     await page.waitForFunction(() => window.__rtSignIn !== undefined, null, { timeout: 30000 });
@@ -153,6 +163,15 @@ async function signIn(page, user, pageMode) {
   }
   await field.waitFor({ timeout: 30000 });
   await field.fill(user);
+  // a test user's token (run.sh --test-users) goes into the form's token field, the stable identifier
+  // sb_login_token; the value never reaches a log (the field is a password field in the starters)
+  if (token) {
+    const tokenField = page.locator(TOKEN_FIELD).first();
+    if (!(await tokenField.waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+      throw new Error('the Sendbird app needs a token, and the sign-in form has no token field (the stable identifier sb_login_token) for the test user\'s token');
+    }
+    await tokenField.fill(token);
+  }
   let pick = null;
   let buttons = [];
   for (let i = 0; i < 20 && pick === null; i++) {
@@ -173,6 +192,8 @@ async function signIn(page, user, pageMode) {
 // starters' test id, or the input the page marks for a user name (autocomplete="username", the HTML
 // autofill token), so a generated form that renamed the input is still found. Document order decides.
 const USER_FIELD = '#user, [data-testid="sb_login_user_id"], input[autocomplete="username"]';
+// The token field of the best-practice starters (templates/starters-bp/BEST_PRACTICES.md "Stable identifiers").
+const TOKEN_FIELD = '[data-testid="sb_login_token"], #sb_login_token';
 
 // Message text inside the open conversation. The channel list shows the last message of each
 // channel as a preview, so a page-wide text search can find a message there while the conversation
@@ -284,7 +305,9 @@ async function main() {
       catch (e) { fail('chat-screen', `A: no channel list (${e.message.split('\n')[0]})`, await shot(a, 'a-no-channel-list')); }
     } else step('chat-screen', null, 'no Sendbird UIKit dependency: the app has no chat screen to open');
 
-    const observer = await connectAs(`rt-observer-${tag}`).catch((e) => { fail('connect', e.message); return null; });
+    // a throwaway observer, so A's own presence is not touched; with test users (run.sh --test-users) no
+    // throwaway user can sign in, and user B watches instead (lib/peer.mjs presence does the same)
+    const observer = await connectAs(process.env.RT_TOKEN_B ? userB : `rt-observer-${tag}`).catch((e) => { fail('connect', e.message); return null; });
     if (!observer) return rc;
     const pres = await presence(observer, userA, 'online', 60).catch((e) => ({ ok: false, error: `could not read ${userA}'s status (${e.code || 'no code'}: ${e.message})` }));
     await observer.disconnect().catch(() => {});

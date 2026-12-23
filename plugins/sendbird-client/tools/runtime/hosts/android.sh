@@ -195,7 +195,7 @@ errlog_pid=$!
 # an app with its own sign-in form is signed in through that form, the way a user does, and the hook
 # is left unused (lib/signin-form.sh says how a form is recognized)
 if [ "$rn" = 1 ]; then signin_form="$RT_RN_SIGNIN_FORM"; else signin_form="$(bash "$RT_HERE/lib/signin-form.sh" android "$work/app/src/main")"; fi
-iargs=(-e rtUserA "$RT_USER_A" -e rtTag "$tag" -e rtChatUI "$RT_CHAT_UI" -e rtSigninForm "$signin_form" -e rtDirect "$RT_DIRECT" -e rtRich "$RT_RICH")
+iargs=(-e rtUserA "$RT_USER_A" ${RT_TOKEN_A:+-e rtTokenA "$RT_TOKEN_A"} -e rtTag "$tag" -e rtChatUI "$RT_CHAT_UI" -e rtSigninForm "$signin_form" -e rtDirect "$RT_DIRECT" -e rtRich "$RT_RICH")
 if [ "$RT_RICH" = 1 ]; then
   . "$RT_HERE/lib/rich.sh"
   rich_texts "$tag"
