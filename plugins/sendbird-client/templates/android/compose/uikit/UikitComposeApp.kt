@@ -46,6 +46,7 @@ fun SendbirdChatApp(userId: String) {
     val navController = rememberNavController()
     LaunchedEffect(userId) {
         // Authenticated apps: UikitCurrentUserInfo(userId = userId, authToken = token).
+        // Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user.
         SendbirdUikitCompose.prepare(UikitCurrentUserInfo(userId = userId))
         runCatching { SendbirdUikitCompose.connect() }
             .onFailure { /* connect failed — show an error / retry */ }

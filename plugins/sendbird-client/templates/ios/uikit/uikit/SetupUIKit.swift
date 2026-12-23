@@ -39,6 +39,7 @@ enum SendbirdUIKitBootstrap {
     static func setCurrentUser(userId: String, nickname: String? = nil) {
         SBUGlobals.currentUser = SBUUser(userId: userId, nickname: nickname)
         // Authenticated apps: SBUGlobals.accessToken = TOKEN
+        // Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user.
     }
 
     // Present the prebuilt group channel list.

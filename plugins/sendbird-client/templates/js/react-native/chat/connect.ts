@@ -14,6 +14,7 @@ export const sb = SendbirdChat.init({
   modules: [new GroupChannelModule()],
 });
 
+// Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user.
 export async function connectUser(userId: string, accessToken?: string) {
   return accessToken ? sb.connect(userId, accessToken) : sb.connect(userId);
 }

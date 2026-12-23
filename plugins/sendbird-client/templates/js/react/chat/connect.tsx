@@ -24,6 +24,7 @@ export const sb = SendbirdChat.init({
 
 // Connect a user. Pass an access/session token as the optional second arg for
 // authenticated apps: sb.connect(userId, accessToken).
+// Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user.
 export async function connectUser(userId: string, accessToken?: string) {
   try {
     const user = accessToken

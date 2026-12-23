@@ -34,7 +34,8 @@ class ChatViewModel : ViewModel() {
     private val _state = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
-    /** Connect after init. Authenticated apps: SendbirdChat.connect(userId, authToken) { ... }. */
+    /** Connect after init. Authenticated apps: SendbirdChat.connect(userId, authToken) { ... }.
+     * Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user. */
     fun connectUser(userId: String) {
         SendbirdChat.connect(userId) { user, e ->
             _state.value = if (user != null) {

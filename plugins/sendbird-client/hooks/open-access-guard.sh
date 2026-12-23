@@ -18,6 +18,8 @@
 #   not a stop there (see hooks/destructive-command-guard.sh). The hook denies and tells the agent to ask
 #   the customer; their next prompt confirms with a yes that names the App ID (hooks/session-state.sh
 #   prompt writes open-access-confirmed-<session_id>), and then the same command on that App ID runs once.
+# - Either command with --body-file is always denied: the values then come from a file or stdin that the
+#   hook cannot check, so the agent runs it again with the flags above.
 # Closing a setting (--guest-user-policy 2, --allow-user-list-from-sdk false), reading one (get), and a
 # --dry-run preview are let through.
 set -uo pipefail
@@ -39,12 +41,17 @@ value_of() {
   grep -oE -- "(^|[[:space:]])$2(=|[[:space:]]+)[^[:space:]-][^[:space:]]*" <<<"$1" | head -1 \
     | sed -E "s/^[[:space:]]*$2(=|[[:space:]]+)//"
 }
-hit=""; what=""; app=""
+hit=""; what=""; app=""; body=0
 while IFS= read -r part; do
   grep -Eq '(^|[[:space:]/])(sendbird|sendbird-cli|@sendbird/cli(@[^[:space:]]*)?)([[:space:]]|$)' <<<"$part" || continue
   grep -Eq '(^|[[:space:]])set([[:space:]]|$)' <<<"$part" || continue
   grep -Eq '(^|[[:space:]])--dry-run([[:space:]=]|$)' <<<"$part" && continue
-  if grep -Eq '(^|[[:space:]])auth-policy([[:space:]]|$)' <<<"$part" \
+  if grep -Eq '(^|[[:space:]])(auth-policy|sdk-acl)([[:space:]]|$)' <<<"$part" \
+     && grep -Eq -- '(^|[[:space:]])--body-file([[:space:]=]|$)' <<<"$part"; then
+    # the values come from a file or stdin, which this hook cannot check
+    body=1
+    what="sign-in without a token or the application's user list for every SDK client"
+  elif grep -Eq '(^|[[:space:]])auth-policy([[:space:]]|$)' <<<"$part" \
      && grep -Eq -- '(^|[[:space:]])--guest-user-policy([[:space:]=]|$)' <<<"$part"; then
     # anything but 2 (a token for every user) opens sign-in without a token
     [ "$(value_of "$part" --guest-user-policy)" = "2" ] && continue
@@ -62,6 +69,17 @@ while IFS= read -r part; do
   break
 done < <(printf '%s\n' "$norm" | sed -E 's/(&&|\|\||;|\|)/\n/g')
 [ -n "$hit" ] || exit 0
+
+if [ "$body" -eq 1 ]; then
+  jq -n --arg c "$hit" --arg w "$what" '{
+  hookSpecificOutput: {
+    hookEventName: "PreToolUse",
+    permissionDecision: "deny",
+    permissionDecisionReason: ("Open-access check: this Sendbird CLI command reads its values from --body-file, so the plugin cannot check whether it opens " + $w + ": " + $c + "\nIt was NOT run. Do not run it another way (a script, the Sendbird Dashboard through a browser, or another tool). Run it again with the command'"'"'s own flags instead of a body file (for example --guest-user-policy 2 or --allow-user-list-from-sdk false); a command that opens either setting then needs the customer'"'"'s approval on a test app, as the setup and run-check skills say.")
+  }
+}'
+  exit 0
+fi
 
 RISK="On a production app it lets anyone who has the App ID sign in as users who have no token or list every user ID."
 CLOSE="Before the app goes to production, turn it off again with --guest-user-policy 2 or --allow-user-list-from-sdk false (the agent may run that)."

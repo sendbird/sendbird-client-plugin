@@ -31,6 +31,7 @@ class ChatApplication : Application() {
 }
 
 // Connect after init. Authenticated apps: SendbirdChat.connect(userId, authToken) { user, e -> ... }
+// Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user.
 fun connectUser(userId: String) {
     SendbirdChat.connect(userId) { user, e ->
         if (user != null) { /* connected */ }
