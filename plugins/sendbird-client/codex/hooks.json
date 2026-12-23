@@ -70,7 +70,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/open-access-guard.sh\"",
-            "statusMessage": "Sendbird Client Plugin: keep sign-in without a token and the SDK user list closed"
+            "statusMessage": "Sendbird Client Plugin: open sign-in without a token or the SDK user list only on an approved test app"
           }
         ]
       },

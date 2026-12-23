@@ -16,7 +16,8 @@
 #                /<plugin>:<name> or $<plugin>:<name> ("other-skill sendbird-cli:<name>" for a Sendbird CLI plugin skill).
 #                When destructive-command-guard.sh denied a Sendbird CLI delete in the last turn (Codex or a
 #                non-interactive run), a prompt that says yes and names its targets writes
-#                destructive-confirmed-<session_id>, which lets that command run once.
+#                destructive-confirmed-<session_id>, which lets that command run once; the same goes for a
+#                command open-access-guard.sh denied (open-access-confirmed-<session_id>, its target the App ID).
 #   tool         PreToolUse: what the call shows of a skill's steps goes into the turn's trace
 #                (hook-helpers.sh trace_lines): the skill it starts (the Skill tool, or a shell read of
 #                skills/<name>/SKILL.md in Codex; a Sendbird CLI plugin skill goes in as other-skill),
@@ -74,11 +75,13 @@ case "$event" in
       l="$(skill_trace_line "$s")"
       [ -z "$l" ] || { mkdir -p "$(dirname "$trace")" 2>/dev/null && printf '%s\n' "$l" >> "$trace"; }
     fi
-    # A destructive CLI command destructive-command-guard.sh denied in the last turn waits for this prompt:
-    # a yes that names every target of it (or a yes, for a command with no target) confirms it once.
-    # Any other prompt drops it, and a confirmation not used in its turn is dropped by the next prompt.
-    confirmed="$(session_state_file destructive-confirmed)"; pending="$(session_state_file destructive-pending)"
-    if [ -n "$confirmed" ]; then
+    # A CLI command that destructive-command-guard.sh (destructive-*) or open-access-guard.sh (open-access-*,
+    # the target is the App ID) denied in the last turn waits for this prompt: a yes that names every
+    # target of it (or a yes, for a command with no target) confirms it once. Any other prompt drops it,
+    # and a confirmation not used in its turn is dropped by the next prompt.
+    for kind in destructive open-access; do
+      confirmed="$(session_state_file "$kind-confirmed")"; pending="$(session_state_file "$kind-pending")"
+      [ -n "$confirmed" ] || continue
       rm -f "$confirmed"
       if [ -s "$pending" ] && prompt_confirms "$prompt"; then
         named=1
@@ -89,7 +92,7 @@ case "$event" in
         [ "$named" -eq 1 ] && cp "$pending" "$confirmed" 2>/dev/null
       fi
       rm -f "$pending"
-    fi
+    done
     tokens="$(request_tokens "$prompt")"
     [ -n "$tokens" ] || exit 0
     f="$(keep request-tokens)"
