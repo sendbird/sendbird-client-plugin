@@ -4,10 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { onLoginSucceeded } from '../auth/login';
 import { SENDBIRD_APP_ID } from '../sendbird/config';
 
-// Sign-in screen. Replace the user ID field with your own sign-in; call onLoginSucceeded(userId)
-// once it succeeds.
+// Sign-in screen for trying the app with test users: a user ID and that user's token (the plugin or
+// the Sendbird CLI makes both). Replace it with your own sign-in before production and call
+// onLoginSucceeded(userId) once it succeeds; your server then issues the token (src/auth/token.ts),
+// and the app never holds the API token. The typed token is kept in memory only, never stored.
+// Leaving the token empty connects with the user ID alone, which works only on an application that
+// allows it; never allow that in production, where anyone with the App ID could sign in as any user.
 export function LoginScreen({ notice }: { notice?: string }) {
   const [userId, setUserId] = useState('');
+  const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const appIdMissing = SENDBIRD_APP_ID === '';
@@ -17,7 +22,7 @@ export function LoginScreen({ notice }: { notice?: string }) {
     setError('');
     setBusy(true);
     try {
-      await onLoginSucceeded(userId);
+      await onLoginSucceeded(userId, token);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -43,6 +48,21 @@ export function LoginScreen({ notice }: { notice?: string }) {
         autoCorrect={false}
         value={userId}
         onChangeText={setUserId}
+        onSubmitEditing={submit}
+      />
+      <TextInput
+        testID="sb_login_token"
+        style={styles.input}
+        placeholder="Token (test users only)"
+        accessibilityLabel="Token (test users only)"
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="off"
+        textContentType="none"
+        importantForAutofill="no"
+        value={token}
+        onChangeText={setToken}
         onSubmitEditing={submit}
       />
       <Button testID="sb_login_button" title="Sign in" onPress={submit} disabled={appIdMissing || busy || userId.trim() === ''} />

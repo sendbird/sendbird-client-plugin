@@ -1,5 +1,6 @@
 {
   "name": "StarterReactNative",
   "displayName": "Starter",
-  "sendbirdAppId": ""
+  "sendbirdAppId": "",
+  "sendbirdSampleUserIds": ""
 }

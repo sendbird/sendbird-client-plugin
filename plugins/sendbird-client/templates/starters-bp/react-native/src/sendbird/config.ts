@@ -6,3 +6,10 @@
 import appConfig from '../../app.json';
 
 export const SENDBIRD_APP_ID: string = (appConfig.sendbirdAppId ?? '').trim();
+
+// The test users the new-channel screen offers, comma-separated in app.json `sendbirdSampleUserIds`
+// (for example "sample-alice,sample-bob"). User IDs are not secrets. See ./sampleUsers.ts.
+export const SAMPLE_USER_IDS: string[] = (appConfig.sendbirdSampleUserIds ?? '')
+  .split(',')
+  .map((id) => id.trim())
+  .filter((id) => id !== '');

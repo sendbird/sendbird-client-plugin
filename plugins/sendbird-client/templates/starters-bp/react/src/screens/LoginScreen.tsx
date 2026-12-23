@@ -2,10 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { onLoginSucceeded } from '../auth/login';
 import { SENDBIRD_APP_ID } from '../sendbird/config';
 
-// Sign-in screen. Replace the user ID field with your own sign-in; call onLoginSucceeded(userId)
-// once it succeeds.
+// Sign-in screen for trying the app with test users: a user ID and that user's token (the plugin or
+// the Sendbird CLI makes both). Replace it with your own sign-in before production and call
+// onLoginSucceeded(userId) once it succeeds; the token then comes from your server (src/auth/token.ts).
+// The typed token is kept in memory only, never stored.
 export function LoginScreen({ notice }: { notice?: string }) {
   const [userId, setUserId] = useState('');
+  const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const appIdMissing = SENDBIRD_APP_ID === '';
@@ -15,7 +18,7 @@ export function LoginScreen({ notice }: { notice?: string }) {
     setError('');
     setBusy(true);
     try {
-      await onLoginSucceeded(userId);
+      await onLoginSucceeded(userId, token);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -40,6 +43,15 @@ export function LoginScreen({ notice }: { notice?: string }) {
           autoComplete="username"
           value={userId}
           onChange={(e) => setUserId(e.target.value)}
+        />
+        <label htmlFor="token">Token (test users only)</label>
+        <input
+          id="token"
+          type="password"
+          data-testid="sb_login_token"
+          autoComplete="off"
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
         />
         <button type="submit" data-testid="sb_login_button" disabled={appIdMissing || busy || userId.trim() === ''}>
           Sign in

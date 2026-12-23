@@ -31,6 +31,9 @@ class MainActivity : AppCompatActivity() {
         binding.sbLoginUserId.setOnEditorActionListener { _, actionId, _ ->
             (actionId == EditorInfo.IME_ACTION_GO).also { if (it) signIn() }
         }
+        binding.sbLoginToken.setOnEditorActionListener { _, actionId, _ ->
+            (actionId == EditorInfo.IME_ACTION_GO).also { if (it) signIn() }
+        }
         binding.sbLoginButton.setOnClickListener { signIn() }
         binding.sbOpenChannels.setOnClickListener {
             startActivity(Intent(this, ChannelListActivity::class.java))
@@ -45,11 +48,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Sign-in for trying the app with test users: a user ID and that user's token (the plugin or the
+    // Sendbird CLI makes both). Replace it with your own sign-in before production and call
+    // LoginService().onLoginSucceeded(userId) once it succeeds; the token then comes from your server
+    // (sendbird/TokenProvider.kt), and the app never holds the API token. The typed token is kept in
+    // memory only: it is never stored or logged, and the field is cleared here. With no token from
+    // either place, the app connects with the user ID alone, which works only on an application that
+    // allows it; never allow that in production, where anyone with the App ID could sign in as any user.
     private fun signIn() {
         val userId = binding.sbLoginUserId.text.toString().trim()
         if (userId.isEmpty() || !SendbirdSession.appIdConfigured) return
+        val token = binding.sbLoginToken.text.toString()
+        binding.sbLoginToken.text.clear()
         // Your own sign-in goes here; on success:
-        LoginService().onLoginSucceeded(userId)
+        LoginService().onLoginSucceeded(userId, token)
     }
 
     private fun updateSignInButton() {

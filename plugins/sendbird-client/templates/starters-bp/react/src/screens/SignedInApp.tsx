@@ -19,6 +19,7 @@ import { setSignOutWork, signOut } from '../auth/session';
 import { fetchSessionToken } from '../auth/token';
 import { SENDBIRD_APP_ID } from '../sendbird/config';
 import { describeError, type ErrorView } from '../sendbird/errors';
+import { sampleUserListQuery } from '../sendbird/sampleUsers';
 import { SDK_INIT_PARAMS, UIKIT_BREAKPOINT, UIKIT_COLOR_SET, UIKIT_THEME } from '../sendbird/uikit';
 
 export function SignedInApp({ userId, accessToken }: { userId: string; accessToken?: string }) {
@@ -54,6 +55,9 @@ export function SignedInApp({ userId, accessToken }: { userId: string; accessTok
     [accessToken],
   );
 
+  // The new-channel screen offers the sample's test users, not the application's user list.
+  const userListQuery = useMemo(() => () => sampleUserListQuery(), []);
+
   // BP01 / BP03 / BP05: one provider at the root of the signed-in tree; it connects as this user.
   return (
     <SendbirdProvider
@@ -66,6 +70,7 @@ export function SignedInApp({ userId, accessToken }: { userId: string; accessTok
       colorSet={UIKIT_COLOR_SET}
       breakpoint={UIKIT_BREAKPOINT}
       eventHandlers={eventHandlers}
+      userListQuery={userListQuery}
     >
       <SignOutBridge />
       <Home userId={userId} connectError={connectError} />

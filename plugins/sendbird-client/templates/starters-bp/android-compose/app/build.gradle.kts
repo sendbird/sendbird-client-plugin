@@ -22,6 +22,15 @@ val sendbirdAppId: String = listOf(
     localProperties.getProperty("SENDBIRD_APP_ID"),
 ).firstOrNull { !it.isNullOrBlank() }?.trim() ?: ""
 
+// The test users the new-channel screen offers, comma-separated (for example sample-alice,sample-bob),
+// read the same way as the App ID and passed on as BuildConfig.SENDBIRD_SAMPLE_USER_IDS. User IDs are
+// not secrets. See sendbird/SampleUsers.kt.
+val sendbirdSampleUserIds: String = listOf(
+    project.findProperty("SENDBIRD_SAMPLE_USER_IDS") as String?,
+    System.getenv("SENDBIRD_SAMPLE_USER_IDS"),
+    localProperties.getProperty("SENDBIRD_SAMPLE_USER_IDS"),
+).firstOrNull { !it.isNullOrBlank() }?.trim() ?: ""
+
 android {
     namespace = "com.example.starterbp.compose"
     compileSdk = 35
@@ -32,6 +41,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         buildConfigField("String", "SENDBIRD_APP_ID", "\"$sendbirdAppId\"")
+        buildConfigField("String", "SENDBIRD_SAMPLE_USER_IDS", "\"$sendbirdSampleUserIds\"")
     }
     buildFeatures {
         buildConfig = true
@@ -52,4 +62,5 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.4.0")
     implementation("androidx.navigation:navigation-compose:2.8.9")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7") // viewModel() for the new-channel screen
 }

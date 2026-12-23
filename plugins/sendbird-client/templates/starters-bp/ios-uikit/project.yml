@@ -30,6 +30,7 @@ targets:
       properties:
         UILaunchScreen: {}
         SendbirdAppId: $(SENDBIRD_APP_ID)
+        SendbirdSampleUserIds: $(SENDBIRD_SAMPLE_USER_IDS)
         NSCameraUsageDescription: Take photos and videos to send.
         NSPhotoLibraryUsageDescription: Pick photos and videos to send.
         NSMicrophoneUsageDescription: Record voice and video to send.

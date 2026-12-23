@@ -4,4 +4,8 @@
 //   SENDBIRD_APP_ID = <your App ID>
 // or pass it on the command line: xcodebuild ... SENDBIRD_APP_ID=<your App ID>
 SENDBIRD_APP_ID =
+// The test users the new-channel screen offers, comma-separated, in the same local file, for example:
+//   SENDBIRD_SAMPLE_USER_IDS = sample-alice,sample-bob
+// User IDs are not secrets; their tokens are, and are typed on the sign-in screen, never put here.
+SENDBIRD_SAMPLE_USER_IDS =
 #include? "Sendbird.local.xcconfig"

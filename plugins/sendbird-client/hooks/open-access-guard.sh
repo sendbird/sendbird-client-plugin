@@ -6,8 +6,9 @@
 #   - sign-in without a token:   sendbird app auth-policy set --guest-user-policy 0|1
 #     (0 allows it, 1 allows it read only, 2 requires a token)
 #   - the user list for the SDK: sendbird app sdk-acl set --allow-user-list-from-sdk true
-# A sample or a run check without a token server needs them open on a test app, and the agent may open
-# them there when the customer approves (skills/setup and skills/run-check offer it). Opened on a
+# The plugin's skills never offer to open them: the starters sign in with a test user's token and offer
+# test users for a new channel instead (skills/setup makes both with the Sendbird CLI). A customer may
+# still ask for it; the agent then runs it only on a test app the customer approves. Opened on a
 # production app, the first lets anyone who has the App ID sign in as any user who has no token, and the
 # second lets them list every user ID. So:
 # - A command without --app-id is always denied: the CLI then changes whichever app is its current one,
@@ -75,7 +76,7 @@ if [ "$body" -eq 1 ]; then
   hookSpecificOutput: {
     hookEventName: "PreToolUse",
     permissionDecision: "deny",
-    permissionDecisionReason: ("Open-access check: this Sendbird CLI command reads its values from --body-file, so the plugin cannot check whether it opens " + $w + ": " + $c + "\nIt was NOT run. Do not run it another way (a script, the Sendbird Dashboard through a browser, or another tool). Run it again with the command'"'"'s own flags instead of a body file (for example --guest-user-policy 2 or --allow-user-list-from-sdk false); a command that opens either setting then needs the customer'"'"'s approval on a test app, as the setup and run-check skills say.")
+    permissionDecisionReason: ("Open-access check: this Sendbird CLI command reads its values from --body-file, so the plugin cannot check whether it opens " + $w + ": " + $c + "\nIt was NOT run. Do not run it another way (a script, the Sendbird Dashboard through a browser, or another tool). Run it again with the command'"'"'s own flags instead of a body file (for example --guest-user-policy 2 or --allow-user-list-from-sdk false); a command that opens either setting then needs the customer'"'"'s approval on a test app.")
   }
 }'
   exit 0

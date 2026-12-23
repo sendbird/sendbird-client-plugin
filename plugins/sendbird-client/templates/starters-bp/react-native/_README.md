@@ -2,9 +2,9 @@
 # React Native starter (best practice)
 
 A small React Native (TypeScript) app with Sendbird Chat and UIKit for React Native wired the
-recommended way: sign-in with a user ID, connect, the UIKit channel list and conversation, and
-sign-out. It includes its `ios/` and `android/` native projects, so it runs on the iOS Simulator and
-the Android Emulator. The practices it follows are listed in `../BEST_PRACTICES.md`.
+recommended way: sign-in with a user ID and, for test users, that user's token, connect, the UIKit
+channel list, new channel, and conversation, and sign-out. It includes its `ios/` and `android/`
+native projects, so it runs on the iOS Simulator and the Android Emulator. The practices it follows are listed in `../BEST_PRACTICES.md`.
 
 ## What is included
 
@@ -13,7 +13,8 @@ the Android Emulator. The practices it follows are listed in `../BEST_PRACTICES.
 - `App.tsx` — `SendbirdUIKitContainer` at the root (init, cache, theme, session handler) and the screen switch.
 - `src/sendbird/SessionBridge.tsx` — connects and disconnects through UIKit's `useConnection`, and keeps the connection handler.
 - `src/auth/session.ts` — the one app-wide session store; `src/auth/login.ts` — `onLoginSucceeded` / `onLogout` for your own sign-in.
-- `src/screens/LoginScreen.tsx`, `HomeScreen.tsx`, `ChannelsScreen.tsx` (UIKit list and conversation fragments). On Android the conversation sits in a `KeyboardAvoidingView` with `padding`: UIKit's message input avoids the keyboard itself only on iOS (`packages/uikit-react-native/src/components/ChannelInput/index.tsx` at `v3.12.10`) and otherwise relies on the window resizing, which edge-to-edge (Android 15 and later) no longer does, so the keyboard would cover the input. React Native 0.86 made `KeyboardAvoidingView` work with `edgeToEdgeEnabled` (https://reactnative.dev/blog/2026/06/11/react-native-0.86).
+- `src/screens/LoginScreen.tsx` (user ID field and a token field for test users; the typed token is kept in memory only), `HomeScreen.tsx`, `ChannelsScreen.tsx` (UIKit list, new-channel, and conversation fragments). On Android the conversation sits in a `KeyboardAvoidingView` with `padding`: UIKit's message input avoids the keyboard itself only on iOS (`packages/uikit-react-native/src/components/ChannelInput/index.tsx` at `v3.12.10`) and otherwise relies on the window resizing, which edge-to-edge (Android 15 and later) no longer does, so the keyboard would cover the input. React Native 0.86 made `KeyboardAvoidingView` work with `edgeToEdgeEnabled` (https://reactnative.dev/blog/2026/06/11/react-native-0.86).
+- `src/sendbird/sampleUsers.ts` — the users the new-channel screen offers: the test users in app.json `sendbirdSampleUserIds`, passed as the `queryCreator` of UIKit's `createGroupChannelCreateFragment` (`GroupChannelCreateProps` in `packages/uikit-react-native/src/domain/groupChannelUserList/types.ts` at `v3.12.10`). Without a `queryCreator`, UIKit loads the application's user list (`createApplicationUserListQuery`), which a Sendbird app blocks for client apps by default; keep it blocked, and in production list the people a user may chat with from your own server.
 - `src/sendbird/platformServices.ts` (native services, as in the public sample; without a Firebase app it uses a notification service with no push, so the app starts before the Firebase files are added), `config.ts`, `errors.ts`; `src/auth/token.ts`.
 
 ## Where each practice lives
@@ -21,8 +22,8 @@ the Android Emulator. The practices it follows are listed in `../BEST_PRACTICES.
 | ID | File:line | What the code does |
 |---|---|---|
 | BP01 | `App.tsx:22` | One `SendbirdUIKitContainer` at the app root initializes the Chat SDK once. |
-| BP02 | `src/sendbird/config.ts:3` | Reads `sendbirdAppId` from `app.json`; empty is reported on the sign-in screen (`src/screens/LoginScreen.tsx:32`). |
-| BP03 | `src/auth/session.ts:49` | Connects only after `onLoginSucceeded(userId)` (`src/sendbird/SessionBridge.tsx:38`). |
+| BP02 | `src/sendbird/config.ts:3` | Reads `sendbirdAppId` from `app.json`; empty is reported on the sign-in screen (`src/screens/LoginScreen.tsx:37`). |
+| BP03 | `src/auth/session.ts:49` | Connects only after `onLoginSucceeded(userId)` (`src/sendbird/SessionBridge.tsx:38`), with the token typed on the sign-in screen or else the one from `src/auth/token.ts`. |
 | BP04 | `App.tsx:30` | `setSessionHandler` in `chatOptions.onInitialized`, before any connect; the handler asks `src/auth/token.ts:3` for a token (`src/sendbird/SessionBridge.tsx:14`). |
 | BP05 | `src/sendbird/SessionBridge.tsx:38` | Connects with UIKit's `useConnection().connect`, so UIKit tracks the current user. |
 | BP06 | `src/screens/HomeScreen.tsx:23` | The Channels button appears only after connect returns. |
@@ -35,7 +36,7 @@ the Android Emulator. The practices it follows are listed in `../BEST_PRACTICES.
 | BP13 | `src/sendbird/errors.ts:3` | Maps the verified error codes to a message; a failed connect shows it on the sign-in screen (`src/sendbird/SessionBridge.tsx:49`). |
 | BP15 | `App.tsx:22` | The container also follows the app state (foreground and background) for the Chat SDK. |
 | BP16 | `src/auth/session.ts:1` | One store; `Screens` (`App.tsx:43`) and `SessionBridge` read it. |
-| BP17 | `src/screens/LoginScreen.tsx:39` | `testID` values (see below). |
+| BP17 | `src/screens/LoginScreen.tsx:44` | `testID` values (see below). |
 
 Not applicable here: BP14 (SwiftUI).
 
@@ -48,6 +49,14 @@ a connect that fails with 400300, 400301, 400302, or 400310 clears the cached da
 
 Set `"sendbirdAppId": "<your App ID>"` in `app.json` and rebuild (Metro bundles it). The App ID is
 not a secret; session and access tokens are, and never go into `app.json`.
+
+To offer test users on the new-channel screen, set `"sendbirdSampleUserIds": "<id>,<id>"` in
+`app.json` too (comma-separated, for example `sample-alice,sample-bob`; empty by default). To sign
+in as one of them, type its user ID and its token on the sign-in screen (the plugin or the Sendbird
+CLI makes test users and their tokens). The token field is for test users only: the token stays in
+memory and is never stored. With the token left empty, the app asks `src/auth/token.ts` (your
+server) for one; it returns none until you replace it, and connecting with a user ID alone works
+only on an application that allows it, which you never allow in production.
 
 ## Run
 
@@ -66,13 +75,14 @@ installation guide (https://rnfirebase.io). Until then the app runs without push
 
 | Identifier | Element | Note |
 |---|---|---|
-| `sb_login_user_id` | user ID field | `src/screens/LoginScreen.tsx:39` |
-| `sb_login_button` | Sign in button | `src/screens/LoginScreen.tsx:48` |
-| `sb_app_id_missing` | missing App ID message | `src/screens/LoginScreen.tsx:33` |
+| `sb_login_user_id` | user ID field | `src/screens/LoginScreen.tsx:44` |
+| `sb_login_token` | token field (test users only) | `src/screens/LoginScreen.tsx:54` |
+| `sb_login_button` | Sign in button | `src/screens/LoginScreen.tsx:68` |
+| `sb_app_id_missing` | missing App ID message | `src/screens/LoginScreen.tsx:38` |
 | `sb_connection_status` | status text | `src/screens/HomeScreen.tsx:20` |
 | `sb_open_channels` | Channels button | `src/screens/HomeScreen.tsx:24` |
 | `sb_logout_button` | Sign out button | `src/screens/HomeScreen.tsx:25` |
-| `sb_channel_list` | container of the UIKit channel list | `src/screens/ChannelsScreen.tsx:47` |
+| `sb_channel_list` | container of the UIKit channel list | `src/screens/ChannelsScreen.tsx:78` |
 | `sb_message_input`, `sb_send_button` | not set | UIKit for React Native 3.12.10 sets no `testID` in its components. |
 
 ## Verified
@@ -97,12 +107,17 @@ Chat SDK script that opens a 1:1 channel with A and reads and writes it on the s
   Before the `KeyboardAvoidingView` in `src/screens/ChannelsScreen.tsx`, the keyboard covered the
   message input and the newest messages on Android; with it, the input sits above the keyboard.
 
+Checked on 2026-12-23, after adding the token field and the new-channel user list: `npm install`
+(`--ignore-scripts`, no `--legacy-peer-deps`) and `tsc --noEmit` — pass. Not yet run on a simulator,
+an emulator, or a device.
+
 ## Next steps
 
-- Your sign-in: call `onLoginSucceeded(userId)` from `src/auth/login.ts` after it succeeds.
+- Your sign-in: replace the sample sign-in screen and call `onLoginSucceeded(userId)` from `src/auth/login.ts` after it succeeds.
 - Tokens: return a session token from your server in `src/auth/token.ts`
   (`knowledge/curated/js/products/auth.md`).
-- Create channel and channel settings screens: the two placeholders in `src/screens/ChannelsScreen.tsx`.
+- The people a user may start a channel with: replace the test users in `src/sendbird/sampleUsers.ts` with a list from your server.
+- Channel settings screen: the placeholder in `src/screens/ChannelsScreen.tsx`.
 - Push taps that open a channel: `knowledge/curated/js/cross-cutting/push.md`.
 - Theme and strings: `knowledge/curated/js/cross-cutting/theme.md`.
 

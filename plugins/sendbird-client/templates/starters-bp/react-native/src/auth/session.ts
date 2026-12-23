@@ -46,13 +46,15 @@ export function setSignOutWork(work: SignOutWork): () => void {
   };
 }
 
-/** BP03: called once the app's own sign-in succeeded; SessionBridge then connects as this user. */
-export async function signIn(userId: string): Promise<void> {
+/** BP03: called once the app's own sign-in succeeded; SessionBridge then connects as this user.
+ * typedToken: the token typed on the sample sign-in screen, for a test user; it is kept in memory
+ * only. Without one, the token comes from your server (fetchSessionToken), as it does in production. */
+export async function signIn(userId: string, typedToken?: string): Promise<void> {
   const id = userId.trim();
   if (!id) throw new Error('Enter a user ID.');
   if (state.status !== 'signed-out' && 'userId' in state && state.userId === id) return;
   if (state.status !== 'signed-out') await signOut();
-  const accessToken = await fetchSessionToken(id);
+  const accessToken = typedToken?.trim() || (await fetchSessionToken(id));
   setState({ status: 'connecting', userId: id, accessToken });
 }
 

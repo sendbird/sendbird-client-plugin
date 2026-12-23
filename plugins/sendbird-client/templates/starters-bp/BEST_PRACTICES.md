@@ -41,6 +41,7 @@ id, an iOS accessibility identifier, a Compose test tag, and a web `data-testid`
 | Identifier | Control |
 |---|---|
 | `sb_login_user_id` | user ID field on the sign-in screen |
+| `sb_login_token` | token field on the sign-in screen (test users only) |
 | `sb_login_button` | sign-in button |
 | `sb_app_id_missing` | message shown when no App ID was configured |
 | `sb_connection_status` | connection status line |
@@ -70,8 +71,15 @@ Pinned to the versions the curated docs are stamped against:
 
 - Push credentials (APNs key, `google-services.json`) and the notification permission prompt. The
   registration point is in place; see each `_README.md`.
-- A token server. The token hook returns no token, which works only with an application that
-  allows connecting with a user ID alone. Production apps issue tokens from their server.
+- A token server. The token hook returns no token. To try the app, sign in with a test user's ID
+  and token on the sign-in screen (the setup skill makes test users and their tokens with the
+  Sendbird CLI; the token is kept in memory only). Production apps replace that screen with their
+  own sign-in and issue tokens from their server. Connecting with a user ID alone works only with an
+  application that allows it; never allow that in production.
+- The application's user list. A Sendbird app blocks it for client apps by default, so the
+  new-channel screen offers the test users in a setting each `_README.md` names
+  (`VITE_SENDBIRD_SAMPLE_USER_IDS` on React, `sendbirdSampleUserIds` on React Native,
+  `SENDBIRD_SAMPLE_USER_IDS` on iOS and Android). Production apps list the people a user may chat with from their own server.
 
 ## Sources
 

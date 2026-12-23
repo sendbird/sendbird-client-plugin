@@ -47,6 +47,13 @@ Type these in plain language in your project; the plugin picks the skill.
 - "Upgrade the Sendbird Chat SDK to the latest 4.x version and fix what the upgrade breaks." (upgrade-sdk)
 - "Let the signed-in user place 1:1 voice and video calls to another user and accept or decline incoming calls with Sendbird Calls." (setup with Calls)
 
+## Signing in: test users and tokens
+
+A new Sendbird app blocks sign-in without a token and the list of all its users for client apps. Keep both blocked; the plugin never offers to open them.
+
+- **To try the app.** The UIKit starters' sign-in screen takes a user ID and that user's token, and the new-channel screen offers a list of test users instead of the app's whole user list. When you agree and give the App ID of a **test app**, `/sendbird-client:setup` makes two test users (`sample-alice` and `sample-bob`) with the Sendbird CLI (`@sendbird/cli` 0.7.0 or newer) and saves each token only in a private file under `.sendbird-client/sample-users/`, which git ignores. Copy the token from there into the sign-in screen; the app keeps it in memory only. Without the CLI, create the users with the [Platform API](https://sendbird.com/docs/chat/platform-api/v3/user/creating-users/create-a-user) (`issue_access_token: true`).
+- **Before going live.** Replace the sample sign-in with your own, and have your server issue each user's token: your app gets the token from your server and never holds the API token (`/sendbird-client:auth-recipes`). List the people a user may chat with from your server too, not from the app's user list. Setup ends with this reminder, and the starters' code comments and READMEs say the same.
+
 ## Use it in Codex
 
 The same plugin installs in Codex from the same marketplace:
@@ -173,7 +180,7 @@ The hooks read their input with `jq`. When `jq` is not on your `PATH`, the crede
 
 None of them sends your project files or conversation to Sendbird. Claude Code itself sends your conversation, and the files it reads, to its model provider under your Claude Code terms; that is outside this plugin.
 
-**Files it writes:** `.sendbird-client/profile.json` and `.sendbird-client/cache/` in your project, with a `.sendbird-client/.gitignore` that keeps git from committing that folder, and `~/.claude/sendbird-client-telemetry.jsonl` only when telemetry is on. In Claude Code's data folder for the plugin it keeps the one-line mark of the session-start notice and small per-session files the checks use (what this request asked for, the hashes of tokens you pasted, which agents are running); those older than seven days are removed when a session starts.
+**Files it writes:** `.sendbird-client/profile.json` and `.sendbird-client/cache/` in your project (and `.sendbird-client/sample-users/`, written by the Sendbird CLI, only when you ask setup to make test users), with a `.sendbird-client/.gitignore` that keeps git from committing that folder, and `~/.claude/sendbird-client-telemetry.jsonl` only when telemetry is on. In Claude Code's data folder for the plugin it keeps the one-line mark of the session-start notice and small per-session files the checks use (what this request asked for, the hashes of tokens you pasted, which agents are running); those older than seven days are removed when a session starts.
 
 **Updates replace all of the above.** When the plugin updates — by `claude plugin update` or through auto-update — the new version's hooks, scripts and instructions replace the old ones and run from your next session (or after `/reload-plugins`). With auto-update on, Claude Code installs new versions without asking for each one. Each release is a pull request in the plugin's repository that lists the changed paths; review them before turning auto-update on for `sendbird`.
 
