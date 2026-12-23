@@ -18,6 +18,7 @@ class UIKitApplication : Application() {
         super.onCreate()
         val adapter = object : SendbirdUIKitAdapter {
             override fun getAppId(): String = APP_ID
+            // Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user.
             override fun getAccessToken(): String? = null   // return a session/access token for authenticated apps
             override fun getUserInfo(): UserInfo = object : UserInfo {
                 override fun getUserId(): String = "YOUR_USER_ID"

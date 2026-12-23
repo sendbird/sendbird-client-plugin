@@ -9,7 +9,7 @@
 
 ## Overview
 
-A user authenticates by connecting with a user ID and (for secured apps) an access/session token. A `SessionHandler` refreshes the token on expiry; disconnect on logout. Same for React and React Native (`@sendbird/chat` core).
+A user authenticates by connecting with a user ID and an access/session token. A `SessionHandler` refreshes the token on expiry; disconnect on logout. Same for React and React Native (`@sendbird/chat` core). Connecting with the user ID alone works only when the Sendbird app allows sign-in without a token (Sendbird Dashboard: Settings > Application > Security > Access token permission). Allow it only on a test app, never in production, where anyone who has the App ID could sign in as any user. (source: https://sendbird.com/docs/chat/sdk/v4/javascript/application/authenticating-a-user/authentication — "a more secure authentication process using tokens is strongly recommended for most production environments"; Access token permission note)
 
 ## Connect (session token)
 

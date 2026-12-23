@@ -31,6 +31,7 @@ enum SendbirdChatBootstrap {
 
     // Connect after init. For authenticated apps pass an access/session token:
     // SendbirdChat.connect(userId: userId, authToken: token) { ... }
+    // Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user.
     static func connect(userId: String, completion: @escaping (User?) -> Void) {
         SendbirdChat.connect(userId: userId) { user, error in
             guard let user = user, error == nil else { completion(nil); return }

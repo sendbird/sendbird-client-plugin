@@ -47,6 +47,7 @@ final class ChatSession: ObservableObject {
 
     /// Connect after `initialize()`. Authenticated apps pass a token:
     /// `SendbirdChat.connect(userId:authToken:)`.
+    /// Without a token this works only on a test app that allows sign-in without one; never in production, where anyone with the App ID could sign in as any user.
     func connect(userId: String) {
         SendbirdChat.connect(userId: userId) { [weak self] user, error in
             Task { @MainActor in
